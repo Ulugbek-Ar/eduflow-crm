@@ -4522,10 +4522,28 @@ ol.steps-list {
     padding: 16px;
   }
 
-  .kpi-grid,
   .form-row,
   .detail-list {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Telefonda KPI 2×2 va ixcham — "Bugungi darslar" birinchi ekranda ko'rinadi (4 ta baland karta o'rniga) */
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .kpi-grid .kpi {
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .kpi-grid .kpi-icon {
+    display: none;
+  }
+
+  .kpi-grid .kpi strong {
+    font-size: 1.05rem;
   }
 
   .card {

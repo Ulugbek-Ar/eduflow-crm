@@ -17,6 +17,14 @@ narsalar qo'shildi.
   RLS testi: anon `has_permission()` ni chaqira olmaydi.
 - B-01…B-03, B-04 (optimistik qulf), N-1, N-2 — `fix/qa-2026-11` migratsiyalari (20261123000001…04).
 
+### Qo'shildi va tuzatildi (2026-11-29)
+
+- **Ota-onalar boti (QA-13)**: to'lov havolasi xom URL emas — xabar ostida "💳 To'lash" tugmasi (bir nechta
+  farzand bo'lsa — har biriga ismi bilan); "📞 Markaz" tugmasi va `/aloqa` — markaz telefoni va manzili.
+- **Landing**: Supabase ulanmagan asosiy saytda pullik tarif kartalari sotuvchiga arizaga olib boradi — mijoz
+  brauzerdagi sinovni bulutli hisob deb o'ylamasin.
+- **Telefonda bosh sahifa**: KPI 2×2 va ixcham — "Bugungi darslar" birinchi ekranda.
+
 ### Qo'shimcha
 
 - Sahifa bo'lagini oldindan yuklash "Sahifa topilmadi" sahifasini ham taniydi.

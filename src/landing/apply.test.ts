@@ -52,4 +52,12 @@ describe('ariza', () => {
     expect(telegramHandle('@eduflow_uz')).toBe('eduflow_uz')
     expect(contactLinks({ telegram: '@eduflow_uz', phone: '', email: '' })[0]).toMatchObject({ value: '@eduflow_uz', href: 'https://t.me/eduflow_uz' })
   })
+
+  it('bulut ulanmagan asosiy sayt: tarif kartalari — ariza (sinov faqat brauzerda); bulut bo\'lsa — ro\'yxatdan o\'tish', () => {
+    const local = landingCtas({ ...base, demoOnly: false, mainSiteUrl: '', hasContacts: true, cloud: false }, 'Sinash')
+    expect(local.plan.kind).toBe('apply')
+    expect(local.primary).toMatchObject({ kind: 'link', label: 'Sinash' })
+    const withCloud = landingCtas({ ...base, demoOnly: false, mainSiteUrl: '', hasContacts: true, cloud: true }, 'Sinash')
+    expect(withCloud.plan).toMatchObject({ kind: 'link', label: 'Sinash' })
+  })
 })

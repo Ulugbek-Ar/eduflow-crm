@@ -12,6 +12,7 @@ import { LanguageSwitch } from '../components/ui/LanguageSwitch'
 import { landingCtas } from './apply'
 import type { CtaAction } from './apply'
 import './landing.css'
+import { cloudConfig } from '../data/config'
 
 const ApplyModal = lazy(() => import('./ApplyModal').then((m) => ({ default: m.ApplyModal })))
 
@@ -153,7 +154,7 @@ export function LandingPage() {
   const contacts = contactLinks()
   const trialLabel = tr('{0} kun bepul sinash', { 0: TRIAL_DAYS })
   const ctas = landingCtas(
-    { demoOnly: DEMO_ONLY, mainSiteUrl: MAIN_SITE_URL, hasContacts: hasSupportContacts(), appHref: routeHref('app'), demoHref: routeHref('app', '?demo=1') },
+    { demoOnly: DEMO_ONLY, mainSiteUrl: MAIN_SITE_URL, hasContacts: hasSupportContacts(), appHref: routeHref('app'), demoHref: routeHref('app', '?demo=1'), cloud: cloudConfig() !== null },
     trialLabel,
   )
   const openApply = () => setApplyOpen(true)

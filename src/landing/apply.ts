@@ -13,6 +13,8 @@ export interface CtaConfig {
   // Shu saytning /app manzili (routeHref('app'))
   appHref: string
   demoHref: string
+  // Bulutli rejim ulangan (Supabase kalitlari). false — ro'yxatdan o'tish faqat shu brauzerda (lokal)
+  cloud?: boolean
 }
 
 export type CtaAction = { kind: 'link'; href: string; label: string } | { kind: 'apply'; label: string }
@@ -29,6 +31,9 @@ export function landingCtas(config: CtaConfig, trialLabel: string): LandingCtas 
   const apply: CtaAction = { kind: 'apply', label: tr('Ulanish uchun ariza') }
   if (!config.demoOnly) {
     const trial: CtaAction = { kind: 'link', href: config.appHref, label: trialLabel }
+    // Bulut ulanmagan asosiy sayt: sinov faqat shu brauzerda — pullik tarif kartalari sotuvchiga arizaga olib boradi
+    // (aks holda mijoz brauzerdagi sinovni bulutli hisob deb o'ylaydi)
+    if (config.cloud === false && config.hasContacts) return { primary: trial, secondary: demo, plan: apply }
     return { primary: trial, secondary: demo, plan: trial }
   }
   if (config.mainSiteUrl) {

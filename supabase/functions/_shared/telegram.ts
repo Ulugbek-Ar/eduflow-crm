@@ -13,6 +13,13 @@ export interface BotReply {
   keyboard: Keyboard
   // Tugmalar shu tilda chiqadi
   lang: Lang
+  // Xabar ostidagi havola tugmalari (QA-13: to'lov havolasi xom URL emas, "💳 To'lash" tugmasi)
+  buttons?: LinkButton[]
+}
+
+export interface LinkButton {
+  text: string
+  url: string
 }
 
 export interface LinkedStudent {
@@ -54,13 +61,18 @@ const TEXT = {
     foreignContact: 'Iltimos, o\'zingizning raqamingizni yuboring (pastdagi tugma orqali).',
     stopped: 'Xabarlar to\'xtatildi. Qayta ulash: /start',
     lang: 'Til: o\'zbekcha 🇺🇿',
-    help: 'Tugmalar: 💳 Qarz · 📅 Davomat · 🗓 Jadval · 🌐 Til. To\'xtatish: /stop',
-    buttons: { debt: '💳 Qarz', attendance: '📅 Davomat', schedule: '🗓 Jadval', lang: '🌐 Til', contact: '📱 Telefon raqamni yuborish' },
+    help: 'Tugmalar: 💳 Qarz · 📅 Davomat · 🗓 Jadval · 📞 Markaz · 🌐 Til. To\'xtatish: /stop',
+    buttons: { debt: '💳 Qarz', attendance: '📅 Davomat', schedule: '🗓 Jadval', lang: '🌐 Til', center: '📞 Markaz', contact: '📱 Telefon raqamni yuborish' },
+    center: (name: string, lines: string[]) => [`📞 ${name || 'O\'quv markazi'}`, ...lines].join('\n'),
+    noCenterInfo: 'Markaz telefoni hali kiritilmagan. Savollar bo\'lsa, markazga keling.',
+    centerPhone: (phone: string) => `Telefon: ${phone}`,
+    centerAddress: (address: string) => `Manzil: ${address}`,
     days: ['Du', 'Se', 'Cho', 'Pa', 'Ju', 'Sha', 'Ya'],
     debt: (name: string, money: string) => `${name}: qarz ${money}`,
     noDebt: (name: string) => `${name}: qarz yo'q ✅`,
     advance: (money: string) => `oldindan to'langan: ${money}`,
     pay: (link: string) => `To'lash: ${link}`,
+    payButton: '💳 To\'lash',
     attendance: (name: string, p: number, a: number, rate: string) => `${name} — oxirgi 30 kun: keldi ${p}, kelmadi ${a} (${rate})`,
     noLessons: (name: string) => `${name}: oxirgi 30 kunda davomat yo'q`,
     status: { present: 'Keldi', absent: 'Kelmadi' } as Record<string, string>,
@@ -81,13 +93,18 @@ const TEXT = {
     foreignContact: 'Пожалуйста, отправьте свой собственный номер (кнопкой ниже).',
     stopped: 'Сообщения отключены. Подключиться снова: /start',
     lang: 'Язык: русский 🇷🇺',
-    help: 'Кнопки: 💳 Долг · 📅 Посещаемость · 🗓 Расписание · 🌐 Язык. Отключить: /stop',
-    buttons: { debt: '💳 Долг', attendance: '📅 Посещаемость', schedule: '🗓 Расписание', lang: '🌐 Язык', contact: '📱 Отправить номер телефона' },
+    help: 'Кнопки: 💳 Долг · 📅 Посещаемость · 🗓 Расписание · 📞 Центр · 🌐 Язык. Отключить: /stop',
+    buttons: { debt: '💳 Долг', attendance: '📅 Посещаемость', schedule: '🗓 Расписание', lang: '🌐 Язык', center: '📞 Центр', contact: '📱 Отправить номер телефона' },
+    center: (name: string, lines: string[]) => [`📞 ${name || 'Учебный центр'}`, ...lines].join('\n'),
+    noCenterInfo: 'Телефон центра пока не указан. По вопросам обращайтесь в центр.',
+    centerPhone: (phone: string) => `Телефон: ${phone}`,
+    centerAddress: (address: string) => `Адрес: ${address}`,
     days: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
     debt: (name: string, money: string) => `${name}: долг ${money}`,
     noDebt: (name: string) => `${name}: долга нет ✅`,
     advance: (money: string) => `оплачено вперёд: ${money}`,
     pay: (link: string) => `Оплатить: ${link}`,
+    payButton: '💳 Оплатить',
     attendance: (name: string, p: number, a: number, rate: string) => `${name} — за 30 дней: был ${p}, не был ${a} (${rate})`,
     noLessons: (name: string) => `${name}: за последние 30 дней посещаемости нет`,
     status: { present: 'Был', absent: 'Не был' } as Record<string, string>,
@@ -111,20 +128,21 @@ export function money(amount: number, currency: string, lang: Lang): string {
 // 'YYYY-MM-DD' -> 'DD.MM.YYYY'
 const displayDate = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`
 
-type Command = 'start' | 'stop' | 'lang' | 'debt' | 'attendance' | 'schedule' | 'other'
+type Command = 'start' | 'stop' | 'lang' | 'debt' | 'attendance' | 'schedule' | 'center' | 'other'
 
 export function parseInput(text: string): { command: Command; arg: string } {
   const value = text.trim()
   const [head, ...rest] = value.split(/\s+/)
   const lower = (head ?? '').toLowerCase().replace(/@\w+$/, '')
   const arg = rest.join(' ')
-  const button = (key: 'debt' | 'attendance' | 'schedule' | 'lang') => value === TEXT.uz.buttons[key] || value === TEXT.ru.buttons[key]
+  const button = (key: 'debt' | 'attendance' | 'schedule' | 'lang' | 'center') => value === TEXT.uz.buttons[key] || value === TEXT.ru.buttons[key]
   if (lower === '/start') return { command: 'start', arg }
   if (lower === '/stop') return { command: 'stop', arg: '' }
   if (lower === '/til' || lower === '/lang' || button('lang')) return { command: 'lang', arg: '' }
   if (lower === '/qarz' || lower === '/debt' || button('debt')) return { command: 'debt', arg: '' }
   if (lower === '/davomat' || button('attendance')) return { command: 'attendance', arg: '' }
   if (lower === '/jadval' || button('schedule')) return { command: 'schedule', arg: '' }
+  if (lower === '/aloqa' || lower === '/markaz' || lower === '/contact' || button('center')) return { command: 'center', arg: '' }
   return { command: 'other', arg: '' }
 }
 
@@ -135,7 +153,7 @@ export function formatReports(kind: 'debt' | 'attendance' | 'schedule', reports:
       if (kind === 'debt') {
         const lines = [r.debt > 0 ? t.debt(r.name, money(r.debt, r.currency, lang)) : t.noDebt(r.name)]
         if (r.debt === 0 && r.advance > 0) lines.push(t.advance(money(r.advance, r.currency, lang)))
-        if (r.link) lines.push(t.pay(r.link))
+        // To'lov havolasi — xabar ostidagi tugma (payButtons), matnda uzun URL yo'q
         return lines.join('\n')
       }
       if (kind === 'attendance') {
@@ -156,6 +174,15 @@ export function formatReports(kind: 'debt' | 'attendance' | 'schedule', reports:
     .join('\n\n')
 }
 
+// Qarz javobi ostidagi tugmalar: har qarzdor o'quvchi uchun "💳 To'lash" (bir nechta farzand — ismi bilan)
+export function payButtons(reports: readonly StudentReport[], lang: Lang): LinkButton[] {
+  const withLink = reports.filter((r) => r.link && r.debt > 0)
+  return withLink.map((r) => ({
+    text: withLink.length > 1 ? `${TEXT[lang].payButton} — ${r.name}` : `${TEXT[lang].payButton} ${money(r.debt, r.currency, lang)}`,
+    url: r.link as string,
+  }))
+}
+
 // Navbatdagi xabar (cron): dars qoldirildi yoki to'lov qabul qilindi
 export function notificationText(
   item: { kind: 'absence' | 'payment'; payload: Record<string, unknown> },
@@ -171,7 +198,8 @@ export function notificationText(
   return t.payment(ctx.name, money(Number(item.payload.amount) || 0, ctx.currency, lang), provider)
 }
 
-export async function handleUpdate(update: unknown, store: BotStore, orgName: string): Promise<BotReply[]> {
+// center — markaz telefoni va manzili (QA-13: "Markaz bilan bog'lanish" tugmasi)
+export async function handleUpdate(update: unknown, store: BotStore, orgName: string, center: { phone?: string; address?: string } = {}): Promise<BotReply[]> {
   if (!isRecord(update) || !isRecord(update.message)) return []
   const message = update.message
   const chat = isRecord(message.chat) ? message.chat : null
@@ -218,7 +246,13 @@ export async function handleUpdate(update: unknown, store: BotStore, orgName: st
         linked.map((s) => s.customerId),
         lang,
       )
-      return reply(formatReports(command, reports, lang) || t.notLinked, 'menu')
+      const text = formatReports(command, reports, lang) || t.notLinked
+      const buttons = command === 'debt' ? payButtons(reports, lang) : []
+      return [{ chatId, text, keyboard: 'menu', lang, ...(buttons.length ? { buttons } : {}) }]
+    }
+    case 'center': {
+      const lines = [center.phone ? t.centerPhone(center.phone) : '', center.address ? t.centerAddress(center.address) : ''].filter(Boolean)
+      return reply(lines.length ? t.center(orgName, lines) : t.noCenterInfo, linked.length > 0 ? 'menu' : 'contact')
     }
     default:
       return linked.length > 0 ? reply(t.help, 'menu') : reply(t.welcome(orgName), 'contact')
@@ -252,7 +286,7 @@ export async function parseLinkCode(secret: string, code: string): Promise<strin
 // ===== Bot API =====
 export function keyboardMarkup(keyboard: Keyboard, lang: Lang): Record<string, unknown> {
   const b = TEXT[lang].buttons
-  if (keyboard === 'menu') return { keyboard: [[{ text: b.debt }, { text: b.attendance }], [{ text: b.schedule }, { text: b.lang }]], resize_keyboard: true }
+  if (keyboard === 'menu') return { keyboard: [[{ text: b.debt }, { text: b.attendance }], [{ text: b.schedule }, { text: b.center }], [{ text: b.lang }]], resize_keyboard: true }
   if (keyboard === 'contact') return { keyboard: [[{ text: b.contact, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true }
   return { remove_keyboard: true }
 }
@@ -283,7 +317,17 @@ export function telegramApi(token: string, fetchImpl: FetchLike) {
     getMe: () => call('getMe', {}),
     setWebhook: (url: string, secretToken: string) => call('setWebhook', { url, secret_token: secretToken, allowed_updates: ['message'], drop_pending_updates: true }),
     deleteWebhook: () => call('deleteWebhook', {}),
-    sendMessage: (chatId: number, text: string, keyboard: Keyboard | null, lang: Lang) =>
-      call('sendMessage', { chat_id: chatId, text, disable_web_page_preview: true, ...(keyboard ? { reply_markup: keyboardMarkup(keyboard, lang) } : {}) }),
+    // buttons berilsa — xabar ostida havola tugmalari (inline); pastki menyu oldingi xabardan saqlanib turadi
+    sendMessage: (chatId: number, text: string, keyboard: Keyboard | null, lang: Lang, buttons?: readonly LinkButton[]) =>
+      call('sendMessage', {
+        chat_id: chatId,
+        text,
+        disable_web_page_preview: true,
+        ...(buttons && buttons.length
+          ? { reply_markup: { inline_keyboard: buttons.map((b) => [{ text: b.text, url: b.url }]) } }
+          : keyboard
+            ? { reply_markup: keyboardMarkup(keyboard, lang) }
+            : {}),
+      }),
   }
 }
