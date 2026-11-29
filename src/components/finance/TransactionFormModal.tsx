@@ -1,8 +1,9 @@
 import { getLang, tr } from '../../i18n'
 import { useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { CATEGORY_LABELS, categoriesFor, METHOD_LABELS, SOURCE_LABELS, TX_STATUS_LABELS, TYPE_LABELS } from '../../constants/navigation'
 import { useDashboard } from '../../context/useDashboard'
+import { useAuth } from '../../hooks/useAuth'
 import { useFormDraft } from '../../hooks/useFormDraft'
 import type { CustomerSource } from '../../types/customer.types'
 import type { PaymentMethod, TransactionCategory, TransactionInput, TransactionStatus, TransactionType } from '../../types/finance.types'
@@ -20,7 +21,6 @@ import { Input } from '../ui/Input'
 import { Modal } from '../ui/Modal'
 import { Select } from '../ui/Select'
 import { BranchSelect } from '../branches/BranchSelect'
-import { useCan } from '../../hooks/useAuth'
 
 interface FormState {
   type: TransactionType
@@ -75,9 +75,10 @@ interface TransactionFormModalProps {
 
 export function TransactionFormModal({ transactionId, kind, customerId, amount: presetAmount, enrollmentId: presetEnrollment, period: presetPeriod }: TransactionFormModalProps) {
   const { customers, courses, transactions, getTransaction, addTransaction, updateTransaction, closeModal, settings, debtContext, branches, branchFilter, restrictedBranch } = useDashboard()
-  const can = useCan()
-  const allowedTypes = (['income', 'expense'] as const).filter((type) => can(type === 'income' ? 'payments.create' : 'payments.manage'))
   const editing = getTransaction(transactionId)
+  // A-02: xarajat — faqat payments.manage (menejer faqat kirim qabul qiladi)
+  const { can } = useAuth()
+  const types: readonly TransactionType[] = can('payments.manage') || editing?.type === 'expense' ? ['income', 'expense'] : ['income']
   const thisPeriod = todayInputValue().slice(0, 7)
   const enrollmentsOf = (id: string) => (id ? (debtContext.enrollments ?? []).filter((e) => e.customerId === id) : [])
   // Standart: birinchi faol o'qish, bo'lmasa — eng oxirgisi
@@ -162,11 +163,6 @@ export function TransactionFormModal({ transactionId, kind, customerId, amount: 
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    // Ruxsat yo'q bo'lsa — oyna va kiritilgan ma'lumot saqlanadi (avval jim yopilib, qoralama ham o'chardi)
-    if (!allowedTypes.includes(form.type) || (editing && !can('payments.manage'))) {
-      setErrors({ amount: tr('Bu amal uchun ruxsatingiz yo\'q') })
-      return
-    }
     const amount = parseAmount(form.amount)
     const next: TransactionFormErrors = {}
     if (amount <= 0) next.amount = tr('Summa 0 dan katta bo\'lishi kerak')
@@ -204,13 +200,23 @@ export function TransactionFormModal({ transactionId, kind, customerId, amount: 
     }
     // Mijozsiz yozuv: tanlangan filial ('' — umumiy); mijoz to'lovida filialni DashboardContext aniqlaydi
     if (branches.length > 0 && !data.customerId) data.branchId = form.branchId
-    if (editing) updateTransaction(editing.id, data)
-    else {
-      addTransaction(data)
-      clear()
-    }
+    // A-02: ruxsat bo'lmasa (masalan, xarajat) — oyna yopilmaydi va qoralama o'chmaydi
+    const saved = editing ? updateTransaction(editing.id, data) : addTransaction(data)
+    if (!saved) return
+    if (!editing) clear()
     closeModal()
   }
+
+  // QA-22: pul qabul qilinayotganda status — "To'langan"; boshqa holat kerak bo'lsa "Qo'shimcha" ichida
+  const statusField = (field: ReactNode) =>
+    !editing && form.type === 'income' && form.status === 'paid' ? (
+      <details className="form-more">
+        <summary>{tr('Qo\'shimcha (status)')}</summary>
+        {field}
+      </details>
+    ) : (
+      field
+    )
 
   const customerOptions = customers.map((c) => ({ value: c.id, label: c.name, description: `${c.phone} · ${c.course}` }))
   const ownEnrollments = form.type === 'income' ? enrollmentsOf(form.customerId) : []
@@ -233,10 +239,8 @@ export function TransactionFormModal({ transactionId, kind, customerId, amount: 
     >
       <form id="transaction-form" className="form" onSubmit={handleSubmit} noValidate>
         {restored && <DraftNotice onDiscard={discard} />}
-        {/* "Chiqim" — faqat xarajat yozish huquqi borlarga (menejer faqat to'lov qabul qiladi; QA audit A-02) */}
-        {allowedTypes.length > 1 && (
-        <div className="segmented segmented-full" role="group" aria-label={tr('Tranzaksiya turi')}>
-          {allowedTypes.map((type) => (
+        <div className="segmented segmented-full" role="group" aria-label={tr('Tranzaksiya turi')} hidden={types.length < 2}>
+          {types.map((type) => (
             <button
               key={type}
               type="button"
@@ -248,7 +252,6 @@ export function TransactionFormModal({ transactionId, kind, customerId, amount: 
             </button>
           ))}
         </div>
-        )}
 
         <div className="form-row">
           <Input
@@ -297,13 +300,15 @@ export function TransactionFormModal({ transactionId, kind, customerId, amount: 
         </div>
 
         <div className="form-row">
-          <Select
-            label={tr('Status')}
-            value={form.status}
-            hint={form.status === 'paid' ? undefined : tr('Balans va hisobotlarga faqat "To\'langan" kiradi')}
-            onChange={(e) => update('status', e.target.value as TransactionStatus)}
-            options={toOptions(TX_STATUS_LABELS)}
-          />
+          {statusField(
+            <Select
+              label={tr('Status')}
+              value={form.status}
+              hint={form.status === 'paid' ? undefined : tr('Balans va hisobotlarga faqat "To\'langan" kiradi')}
+              onChange={(e) => update('status', e.target.value as TransactionStatus)}
+              options={toOptions(TX_STATUS_LABELS)}
+            />,
+          )}
           {form.type === 'expense' && form.category === 'marketing' && (
             <Select
               label={tr('Manba')}

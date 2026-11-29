@@ -1,7 +1,7 @@
 import { tr } from '../i18n'
 import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { SECTION_PERMISSION, sectionAllowed, sectionPermissions } from '../auth/permissions'
+import { canOpenSection, SECTION_PERMISSION, sectionAllowed, sectionPermissions } from '../auth/permissions'
 import type { Permission } from '../auth/permissions'
 import { CATEGORY_LABELS, STATUS_LABELS, TX_STATUS_LABELS, TYPE_LABELS } from '../constants/navigation'
 import { AuthContext, useAuditActor, useCan } from '../hooks/useAuth'
@@ -34,6 +34,7 @@ import {
 } from '../services/storage.service'
 import type { ListKey, SaveResult, StoredData } from '../services/storage.service'
 import type { CloudSnapshot, CloudSync } from '../data/supabase'
+import { SyncConflictError } from '../data/syncConflict'
 import type { Settings } from '../types/dashboard.types'
 import type { Customer, CustomerFilters, CustomerInput, CustomerSortKey } from '../types/customer.types'
 import type { DateRange, ModalState, ModalType, Section, SortState } from '../types/dashboard.types'
@@ -122,12 +123,6 @@ function stableJson(value: unknown): string {
   )
 }
 
-function sectionFromHash(role: Parameters<typeof sectionAllowed>[0]): Section {
-  if (typeof window === 'undefined') return 'overview'
-  const raw = window.location.hash.replace(/^#/, '')
-  return raw && raw in SECTION_PERMISSION && sectionAllowed(role, raw as Section) ? (raw as Section) : 'overview'
-}
-
 export function DashboardProvider({ children, cloud }: { children: ReactNode; cloud?: CloudBinding }) {
   const toast = useToast()
   const confirm = useConfirm()
@@ -151,6 +146,8 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
   const [trash, setTrash] = useState(() => (cloud ? cloud.initial.trash : loadTrash()))
   // Saqlanmagan o'zgarishlar bayrog'i renderga ta'sir qilmaydi, shuning uchun ref
   const unsavedRef = useRef(false)
+  // B-04: konfliktlar soni — o'zgarsa serverdagi holat olib kelinadi
+  const [conflicts, setConflicts] = useState(0)
   const startupNoticeRef = useRef(false)
   const [saveMonitor] = useState(createSaveMonitor)
   const [customers, setCustomers] = useState(initial.data.customers)
@@ -167,17 +164,11 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
   const [isDemo, setIsDemo] = useState(() => !cloud && isDemoMode())
   const [search, setSearch] = useState('')
   const [dateRange, setDateRange] = useState<DateRange>('month')
-  // Joriy bo'lim manzilda (#finance): sahifa yangilanganda o'sha bo'lim ochiladi (A-09). Ruxsat bo'lmasa — Umumiy ko'rinish
-  const [activeSection, setSection] = useState<Section>(() => sectionFromHash(role))
-  useEffect(() => {
-    try {
-      const { pathname, search } = window.location
-      const hash = activeSection === 'overview' ? '' : `#${activeSection}`
-      if (window.location.hash !== hash) window.history.replaceState(window.history.state, '', `${pathname}${search}${hash}`)
-    } catch {
-      // Manzilni o'zgartirib bo'lmasa (sandbox) — bo'lim baribir ishlaydi
-    }
-  }, [activeSection])
+  // A-09: bo'lim manzilda (#finance) — sahifa yangilansa ham shu bo'lim ochiladi (ruxsat bo'lsa)
+  const [activeSection, setSection] = useState<Section>(() => {
+    const fromHash = window.location.hash.slice(1) as Section
+    return fromHash && fromHash in SECTION_PERMISSION && canOpenSection(role, fromHash) ? fromHash : 'overview'
+  })
   const [modal, setModal] = useState<ModalState>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = usePersistentState(SIDEBAR_COLLAPSED_KEY, false, isBoolean)
@@ -237,7 +228,16 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
         else await cloud.sync.list(key as ListKey, prev as never, next as never)
         synced.current = { ...synced.current, [key]: next }
         onSaved(key, { ok: true })
-      } catch {
+      } catch (error) {
+        // B-04: boshqa xodim shu yozuvni o'zgartirgan — ustidan yozilmaydi, serverdagi holat olib kelinadi
+        if (error instanceof SyncConflictError) {
+          synced.current = { ...synced.current, [key]: next }
+          latest.current = { ...latest.current, [key]: next }
+          onSaved(key, { ok: true })
+          toast.error(tr('Boshqa xodim {0} ta yozuvni siz bilan bir vaqtda o\'zgartirgan — sizning o\'zgarishingiz saqlanmadi, yangi holat yuklandi', { 0: error.ids.length }))
+          setConflicts((n) => n + 1)
+          return
+        }
         onSaved(key, { ok: false, reason: 'network' })
       }
     })
@@ -291,6 +291,10 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
       }
     })
   })
+
+  useEffect(() => {
+    if (conflicts > 0) refreshCloud()
+  }, [conflicts])
 
   useEffect(() => {
     if (!cloud) return
@@ -722,6 +726,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
         unsavedRef.current = false
       }
       setSection(section)
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${section}`)
       setSidebarOpen(false)
     },
     setUnsavedChanges: (dirty) => {
@@ -777,16 +782,17 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
       toast.success(tr('"{0}" savatchaga o\'tkazildi', { 0: name }), undo(entry))
     },
     addTransaction: (data) => {
-      if (!allowed(data.type === 'income' ? 'payments.create' : 'payments.manage')) return
+      if (!allowed(data.type === 'income' ? 'payments.create' : 'payments.manage')) return false
       const branchId = transactionBranch(data)
       const created = { ...withCustomerName(cleanTransaction(data)), id: createId('t'), ...(branchId !== undefined ? { branchId } : {}) }
       setTransactions((list) => [created, ...list])
       audit('payment.create', txSummary(created), created.id)
       const receipt = created.type === 'income' ? { action: { label: tr('Chek'), onClick: () => setModal({ type: 'receipt', payload: { id: created.id } }) } } : undefined
       toast.success(tr('{0} qayd etildi: {1}', { 0: data.type === 'income' ? 'To\'lov' : 'Xarajat', 1: money(data.amount) }), receipt)
+      return true
     },
     updateTransaction: (id, patch) => {
-      if (!allowed('payments.manage')) return
+      if (!allowed('payments.manage')) return false
       const updatedAt = new Date().toISOString()
       const clean = withCustomerName(cleanTransaction(patch))
       setTransactions((list) =>
@@ -813,6 +819,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
         if (before) audit('payment.update', txSummary({ ...before, ...clean }), id)
         toast.success(tr('Tranzaksiya yangilandi'))
       }
+      return true
     },
     deleteTransaction: (id) => {
       if (!allowed('payments.manage')) return

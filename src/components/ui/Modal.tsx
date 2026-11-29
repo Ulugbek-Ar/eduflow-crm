@@ -62,11 +62,9 @@ export function Modal({ title, description, onClose, children, footer, size = 'm
     document.body.classList.add('scroll-locked')
 
     const dialog = dialogRef.current
-    // O'chirilgan (disabled) maydonga fokus tushmaydi — keyingisiga yoki oynaning o'ziga (QA audit A-03:
-    // kuzatuvchida birinchi maydon disabled edi, fokus fon sahifasida qolib, Escape ishlamasdi)
-    const enabled = ':not([disabled]):not([type="hidden"])'
-    const preferred = dialog?.querySelector<HTMLElement>(`[data-autofocus]${enabled}`)
-    const firstField = dialog?.querySelector<HTMLElement>(`.modal-body input${enabled}, .modal-body select${enabled}, .modal-body textarea${enabled}`)
+    const preferred = dialog?.querySelector<HTMLElement>('[data-autofocus]')
+    // A-03: disabled maydonga fokus jim o'tmaydi — faqat faol maydon; baribir oyna tashqarisida qolsa — oynaning o'ziga
+    const firstField = dialog?.querySelector<HTMLElement>('.modal-body input:not([disabled]), .modal-body select:not([disabled]), .modal-body textarea:not([disabled])')
     ;(preferred ?? firstField ?? dialog)?.focus()
     if (dialog && !dialog.contains(document.activeElement)) dialog.focus()
 

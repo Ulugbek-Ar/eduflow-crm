@@ -54,9 +54,10 @@ describe('davomat', () => {
   })
 })
 
-describe('ketma-ket kelmaganlar: eski "Sababli" ham kelmadi (QA audit B-05)', () => {
-  it('excused ketma-ketlikni uzmaydi', () => {
-    const r = (date: string, status: 'absent' | 'excused' | 'present') => ({ id: date, groupId: 'g1', customerId: 'c1', date, status, updatedAt: `${date}T10:00:00.000Z` })
-    expect(trailingAbsences([r('2026-11-02', 'present'), r('2026-11-04', 'absent'), r('2026-11-06', 'excused'), r('2026-11-09', 'absent')], 'c1', 'g1')).toBe(3)
+describe('B-05: eski "Sababli" (excused) — "Kelmadi" kabi', () => {
+  it('ketma-ket qoldirishni uzmaydi', () => {
+    const rec = (date: string, status: 'absent' | 'excused' | 'present') => ({ id: date, groupId: 'g1', customerId: 'c1', date, status })
+    expect(trailingAbsences([rec('2026-11-01', 'present'), rec('2026-11-03', 'absent'), rec('2026-11-05', 'excused'), rec('2026-11-07', 'absent')] as never, 'c1', 'g1')).toBe(3)
   })
 })
+

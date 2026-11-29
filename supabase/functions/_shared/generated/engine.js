@@ -105,6 +105,7 @@ function rowToAttendance(r) {
 	if (opt(r.marked_by)) a.markedBy = String(r.marked_by);
 	return a;
 }
+var isLiveTransactionRow = (r) => r.is_test !== true;
 // src/server/i18n-stub.ts
 function tr(text, params) {
 	if (!params) return text;
@@ -174,13 +175,11 @@ function attributeIncome(t, ctx) {
 	const customer = ctx.customers.find((c) => c.id === t.customerId);
 	if (!customer) return null;
 	const day = dayString(new Date(t.date));
-	const candidates = ctx.enrollments.filter((e) => e.customerId === customer.id && enrollmentActiveOn(e, day)).filter((e) => {
+	const active = ctx.enrollments.filter((e) => e.customerId === customer.id && enrollmentActiveOn(e, day)).sort((a, b) => a.startDate.localeCompare(b.startDate));
+	return active.filter((e) => {
 		const group = ctx.groups.find((g) => g.id === e.groupId);
 		return ctx.courses.find((c) => c.id === group?.courseId)?.name === customer.course;
-	}).sort((a, b) => a.startDate.localeCompare(b.startDate));
-	if (candidates[0]) return candidates[0];
-	const active = ctx.enrollments.filter((e) => e.customerId === customer.id && enrollmentActiveOn(e, day));
-	return active.length === 1 ? active[0] : null;
+	}).sort((a, b) => a.startDate.localeCompare(b.startDate))[0] ?? active[0] ?? null;
 }
 function incomesByEnrollment(transactions, ctx) {
 	const map = /* @__PURE__ */ new Map();
@@ -228,7 +227,14 @@ function effectiveEnd(e) {
 	if (e.endDate) return e.endDate;
 	if (e.status === "left" || e.status === "finished") return (e.updatedAt ?? e.createdAt).slice(0, 10);
 }
-function monthExpected(e, period, fee, settings, transfer = {}) {
+function transferEdges(e, own) {
+	const end = effectiveEnd(e);
+	return {
+		prorateStart: own.some((o) => o.id !== e.id && effectiveEnd(o) !== void 0 && addDays(effectiveEnd(o) ?? "", 1) === e.startDate),
+		prorateEnd: end !== void 0 && own.some((o) => o.id !== e.id && o.startDate === addDays(end, 1))
+	};
+}
+function monthExpected(e, period, fee, settings, edges = {}) {
 	const from = monthStartDay(period);
 	const to = monthEndDay(period);
 	const end = effectiveEnd(e);
@@ -249,30 +255,10 @@ function monthExpected(e, period, fee, settings, transfer = {}) {
 		}
 	}
 	if (activeDays <= 0) return 0;
-	if (transfer.last === period) return Math.floor(fee * activeDays / monthDays);
 	const firstMonth = period === monthOf(e.startDate);
-	if (paused || transfer.first === period || firstMonth && settings.prorateFirstMonth) return Math.round(fee * activeDays / monthDays);
+	const transferEnd = Boolean(edges.prorateEnd && end && end < to && monthOf(end) === period);
+	if (paused || transferEnd || firstMonth && (settings.prorateFirstMonth || edges.prorateStart)) return Math.round(fee * activeDays / monthDays);
 	return fee;
-}
-function transferMonths(enrollments) {
-	const result = /* @__PURE__ */ new Map();
-	for (const a of enrollments) {
-		const end = effectiveEnd(a);
-		if (!end) continue;
-		const next = addDays(end, 1);
-		if (monthOf(next) !== monthOf(end)) continue;
-		const b = enrollments.find((x) => x.id !== a.id && x.customerId === a.customerId && x.startDate === next);
-		if (!b) continue;
-		result.set(a.id, {
-			...result.get(a.id),
-			last: monthOf(end)
-		});
-		result.set(b.id, {
-			...result.get(b.id),
-			first: monthOf(next)
-		});
-	}
-	return result;
 }
 function dueDate(e, period, settings) {
 	if (period === monthOf(e.startDate)) return e.startDate;
@@ -299,7 +285,7 @@ function enrollmentLedger(e, payments, ctx, today) {
 	let running = 0;
 	const paid = payments.reduce((sum, t) => sum + t.amount, 0);
 	for (let period = firstPeriod; period <= lastPeriod; period = nextPeriod(period)) {
-		const expected = monthExpected(e, period, fee, ctx.settings, ctx.transfer);
+		const expected = monthExpected(e, period, fee, ctx.settings, ctx.edges);
 		const monthPaid = paidBy.get(period) ?? 0;
 		const due = today > dueDate(e, period, ctx.settings);
 		expectedAll += expected;
@@ -334,7 +320,7 @@ function studyMonthNumber(customer, now = /* @__PURE__ */ new Date()) {
 	const start = new Date(customer.paidAt);
 	return (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth()) + 1;
 }
-function legacyDebt(customer, courses, transactions, now) {
+function legacyDebt(customer, courses, transactions, now, settings = DEFAULT_DEBT_SETTINGS) {
 	if (customer.status !== "paid") return null;
 	const course = courses.find((c) => c.name === customer.course);
 	if (!course || course.monthlyPrice <= 0) return null;
@@ -345,7 +331,8 @@ function legacyDebt(customer, courses, transactions, now) {
 	const paid = sumBy(own, (t) => t.status === "paid" && inPeriod(t.date, month));
 	const pending = sumBy(own, (t) => t.status === "pending");
 	const expected = course.monthlyPrice;
-	const debt = Math.max(0, expected - paid);
+	const dueDay = Math.min(28, Math.max(1, settings.paymentDueDay));
+	const debt = (customer.paidAt ? new Date(customer.paidAt) >= month.start : false) || now.getDate() > dueDay ? Math.max(0, expected - paid) : 0;
 	return {
 		customer,
 		course,
@@ -378,21 +365,21 @@ function prepare(customers, courses, transactions, ctx) {
 }
 function rowFor(customer, courses, transactions, p, now) {
 	const own = p.enrollments.filter((e) => e.customerId === customer.id);
-	if (own.length === 0) return legacyDebt(customer, courses, transactions, now);
+	if (own.length === 0) return legacyDebt(customer, courses, transactions, now, p.settings);
 	const today = dayString(now);
-	const transfers = transferMonths(own);
 	const ledgers = own.map((e) => enrollmentLedger(e, p.byEnrollment.get(e.id) ?? [], {
 		groups: p.groups,
 		courses,
 		settings: p.settings,
-		transfer: transfers.get(e.id)
+		edges: transferEdges(e, own)
 	}, today)).filter((l) => l.months.length > 0 || l.paid > 0);
 	if (ledgers.length === 0) return null;
 	const expected = ledgers.reduce((s, l) => s + l.expectedDue, 0);
 	const paid = ledgers.reduce((s, l) => s + l.paid, 0);
 	const all = ledgers.reduce((s, l) => s + l.expectedAll, 0);
 	const balance = paid - expected;
-	const main = ledgers.filter((l) => !effectiveEnd(l.enrollment) || (effectiveEnd(l.enrollment) ?? "") >= addDays(today, -31))[0] ?? ledgers[0];
+	const active = ledgers.filter((l) => !effectiveEnd(l.enrollment) || (effectiveEnd(l.enrollment) ?? "") >= addDays(today, -31));
+	const main = active[0] ?? ledgers[0];
 	const course = main.course ?? courses.find((c) => c.name === customer.course) ?? {
 		id: "",
 		name: customer.course,
@@ -409,10 +396,7 @@ function rowFor(customer, courses, transactions, p, now) {
 		course,
 		group: ledgers.length === 1 ? main.group : void 0,
 		label: names.join(", "),
-		monthly: (() => {
-			const current = ledgers.filter((l) => !effectiveEnd(l.enrollment) || (effectiveEnd(l.enrollment) ?? "") >= today);
-			return (current.length ? current : [main]).reduce((s, l) => s + l.fee, 0);
-		})(),
+		monthly: ledgers.filter((l) => !effectiveEnd(l.enrollment) || (effectiveEnd(l.enrollment) ?? "") >= today).reduce((s, l) => s + l.fee, 0) || active.reduce((s, l) => s + l.fee, 0),
 		expected,
 		paid,
 		debt: Math.max(0, -balance),
@@ -561,27 +545,28 @@ function phoneDigits(value) {
 	return digits;
 }
 // src/utils/paymentLinks.ts
-function paymeCheckoutUrl(merchantId, phone, amountSom, lang = "uz") {
+function paymeCheckoutUrl(merchantId, phone, amountSom, lang = "uz", customerId) {
 	const params = [
 		`m=${merchantId}`,
 		`ac.phone=${phoneDigits(phone)}`,
+		...customerId ? [`ac.student=${customerId}`] : [],
 		`a=${Math.round(amountSom * 100)}`,
 		`l=${lang}`
 	];
 	return `https://checkout.paycom.uz/${btoa(params.join(";"))}`;
 }
-function clickPayUrl(serviceId, merchantId, phone, amountSom) {
+function clickPayUrl(serviceId, merchantId, phone, amountSom, customerId) {
 	return `https://my.click.uz/services/pay?${new URLSearchParams({
 		service_id: serviceId,
 		merchant_id: merchantId,
 		amount: String(Math.round(amountSom)),
-		transaction_param: phoneDigits(phone)
+		transaction_param: customerId || phoneDigits(phone)
 	}).toString()}`;
 }
-function paymentLink(s, phone, amountSom, lang = "uz") {
+function paymentLink(s, phone, amountSom, lang = "uz", customerId) {
 	if (amountSom <= 0 || phoneDigits(phone).length !== 9) return null;
-	if (s.paymeMerchantId) return paymeCheckoutUrl(s.paymeMerchantId, phone, amountSom, lang);
-	if (s.clickServiceId && s.clickMerchantId) return clickPayUrl(s.clickServiceId, s.clickMerchantId, phone, amountSom);
+	if (s.paymeMerchantId) return paymeCheckoutUrl(s.paymeMerchantId, phone, amountSom, lang, customerId);
+	if (s.clickServiceId && s.clickMerchantId) return clickPayUrl(s.clickServiceId, s.clickMerchantId, phone, amountSom, customerId);
 	return null;
 }
 // src/utils/reminders.ts
@@ -642,7 +627,7 @@ function debtorReminders(rows, options) {
 	const settings = sanitizeSettings(rows.settings);
 	const customers = alive(rows.customers).map(rowToCustomer);
 	const ids = new Set(customers.map((c) => c.id));
-	const debts = computeDebts(customers, alive(rows.courses).map(rowToCourse), alive(rows.transactions).map(rowToTransaction), options.now, {
+	const debts = computeDebts(customers, alive(rows.courses).map(rowToCourse), alive(rows.transactions).filter(isLiveTransactionRow).map(rowToTransaction), options.now, {
 		groups: alive(rows.groups).map(rowToGroup),
 		enrollments: alive(rows.enrollments).map(rowToEnrollment).filter((e) => ids.has(e.customerId)),
 		settings: {
@@ -652,7 +637,7 @@ function debtorReminders(rows, options) {
 	});
 	const template = options.lang === "ru" ? settings.reminderTemplateRu : settings.reminderTemplateUz;
 	return debts.map((row) => {
-		const link = options.withLink ? paymentLink(settings, row.customer.phone, row.debt, options.lang) : null;
+		const link = options.withLink ? paymentLink(settings, row.customer.phone, row.debt, options.lang, row.customer.id) : null;
 		const text = fillTemplate(template, {
 			ism: row.customer.name,
 			summa: money(row.debt, settings.currency, options.lang),
@@ -677,7 +662,7 @@ function customerReports(rows, customerIds, options) {
 	const settings = sanitizeSettings(rows.settings);
 	const customers = alive(rows.customers).map(rowToCustomer);
 	const courses = alive(rows.courses).map(rowToCourse);
-	const transactions = alive(rows.transactions).map(rowToTransaction);
+	const transactions = alive(rows.transactions).filter(isLiveTransactionRow).map(rowToTransaction);
 	const groups = alive(rows.groups).map(rowToGroup);
 	const enrollments = alive(rows.enrollments).map(rowToEnrollment);
 	const attendance = (rows.attendance ?? []).map(rowToAttendance);
@@ -712,7 +697,7 @@ function customerReports(rows, customerIds, options) {
 			debt: amount,
 			advance: debt?.advance ?? 0,
 			monthly: debt?.monthly ?? 0,
-			link: amount > 0 ? paymentLink(settings, customer.phone, amount, options.lang) : null,
+			link: amount > 0 ? paymentLink(settings, customer.phone, amount, options.lang, customer.id) : null,
 			currency: settings.currency,
 			groups: own.flatMap((e) => {
 				const g = groups.find((x) => x.id === e.groupId);
@@ -728,7 +713,7 @@ function customerReports(rows, customerIds, options) {
 				present: records.filter((r) => simpleStatus(r.status) === "present").length,
 				absent: records.filter((r) => simpleStatus(r.status) === "absent").length,
 				rate: attendanceRate(records),
-				recent: records.slice(0, 5).map((r) => ({
+				recent: [...records.filter((r) => simpleStatus(r.status) === "absent"), ...records.filter((r) => simpleStatus(r.status) !== "absent")].slice(0, 5).map((r) => ({
 					date: r.date,
 					status: simpleStatus(r.status),
 					group: groupName(r.groupId)
@@ -737,7 +722,48 @@ function customerReports(rows, customerIds, options) {
 		}];
 	});
 }
+function debtRowOf(rows, customerId, now) {
+	const settings = sanitizeSettings(rows.settings);
+	const customer = alive(rows.customers).map(rowToCustomer).find((c) => c.id === customerId);
+	if (!customer) return null;
+	const enrollments = alive(rows.enrollments).map(rowToEnrollment).filter((e) => e.customerId === customerId);
+	return customerDebt(customer, alive(rows.courses).map(rowToCourse), alive(rows.transactions).filter(isLiveTransactionRow).map(rowToTransaction), now, {
+		groups: alive(rows.groups).map(rowToGroup),
+		enrollments,
+		settings: {
+			prorateFirstMonth: settings.prorateFirstMonth,
+			paymentDueDay: settings.paymentDueDay
+		}
+	});
+}
+function allocatePayment(rows, customerId, amountSom, now) {
+	const ledgers = [...debtRowOf(rows, customerId, now)?.ledgers ?? []].sort((a, b) => a.enrollment.startDate.localeCompare(b.enrollment.startDate) || a.enrollment.id.localeCompare(b.enrollment.id));
+	if (ledgers.length === 0 || amountSom <= 0) return [{
+		enrollmentId: null,
+		amount: amountSom
+	}];
+	const parts = /* @__PURE__ */ new Map();
+	let left = amountSom;
+	for (const l of ledgers) {
+		const take = Math.min(left, Math.max(0, -l.balance));
+		if (take <= 0) continue;
+		parts.set(l.enrollment.id, take);
+		left -= take;
+	}
+	if (left > 0) {
+		const target = ledgers.find((l) => l.enrollment.status === "active") ?? ledgers.find((l) => l.enrollment.status === "paused") ?? ledgers[ledgers.length - 1];
+		parts.set(target.enrollment.id, (parts.get(target.enrollment.id) ?? 0) + left);
+	}
+	return [...parts].map(([enrollmentId, amount]) => ({
+		enrollmentId,
+		amount
+	}));
+}
+function pickDebtor(rows, customerIds, now) {
+	const debtors = customerIds.filter((id) => (debtRowOf(rows, id, now)?.debt ?? 0) > 0);
+	return debtors.length === 1 ? debtors[0] : null;
+}
 function tashkentNow(utcMs) {
 	return new Date(utcMs + 18e6);
 }
-export { customerReports, debtorReminders, tashkentNow };
+export { allocatePayment, customerReports, debtorReminders, pickDebtor, tashkentNow };

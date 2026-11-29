@@ -29,13 +29,8 @@ describe('escapeCsvCell', () => {
   it('formula bilan boshlangan matnni zararsizlantiradi (CSV injection)', () => {
     expect(escapeCsvCell('=SUM(A1:A2)')).toBe('\'=SUM(A1:A2)')
     expect(escapeCsvCell('@cmd')).toBe('\'@cmd')
-    // Haqiqiy formula + bilan ham ekranlanadi
-    expect(escapeCsvCell('+A1*2')).toBe('\'+A1*2')
-  })
-
-  it('telefon raqami apostrofsiz va "+" siz (Excel formula deb o\'qimaydi, A-07)', () => {
-    expect(escapeCsvCell('+998 90 123 45 67')).toBe('998 90 123 45 67')
-    expect(escapeCsvCell('+998 (90) 123-45-67')).toBe('998 (90) 123-45-67')
+    // A-07: telefon formula emas — apostrofsiz
+    expect(escapeCsvCell('+998 90 123 45 67')).toBe('+998 90 123 45 67')
   })
 
   it('raqamlar o\'zgarishsiz (manfiy summa formula emas)', () => {
@@ -94,3 +89,14 @@ describe('Excel: kasr qiymatlar', () => {
     expect(xml).toContain('<Cell ss:StyleID="number"><Data ss:Type="Number">1200</Data></Cell>')
   })
 })
+
+describe('A-07: telefon CSV\'da apostrofsiz', () => {
+  it('+998 … telefon formula emas; haqiqiy formula ekranlanadi', () => {
+    expect(escapeCsvCell('+998 33 526 01 42')).toBe('+998 33 526 01 42')
+    expect(escapeCsvCell('+1-(202) 555')).toBe('+1-(202) 555')
+    expect(escapeCsvCell('+HYPERLINK(1)')).toBe(`'+HYPERLINK(1)`)
+    expect(escapeCsvCell('=1+2')).toBe(`'=1+2`)
+    expect(escapeCsvCell('-2+3')).toBe(`'-2+3`)
+  })
+})
+

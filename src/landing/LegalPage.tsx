@@ -189,8 +189,8 @@ export function LegalPage() {
         </div>
       </header>
       <main className="lp-legal" lang="uz">
-        {/* "Namuna" eslatmasi — faqat ishlab chiqishda; tayyor saytda mijozga ko'rinmaydi (QA-04) */}
-        {!import.meta.env.PROD && (
+        {/* QA-04: rekvizitlar (kompaniya, manzil) berilgach "namuna" ogohlantirishi ko'rinmaydi */}
+        {(!LEGAL.company || !LEGAL.address) && (
           <p className="notice notice-warning">
             {tr('Bu hujjat namuna. E\'lon qilishdan oldin kvadrat qavs ichidagi ma\'lumotlarni to\'ldiring va yurist bilan tekshiring.')}
           </p>
@@ -199,7 +199,7 @@ export function LegalPage() {
         {route === 'privacy' ? <Privacy /> : <Terms />}
         <p className="lp-legal-links">
           <a href={routeHref('landing')}>← {tr('Bosh sahifa')}</a>
-          <a href={routeHref(route === 'privacy' ? 'terms' : 'privacy')}>{route === 'privacy' ? 'Foydalanish shartlari' : 'Maxfiylik siyosati'}</a>
+          <a href={routeHref(route === 'privacy' ? 'terms' : 'privacy')}>{route === 'privacy' ? tr('Foydalanish shartlari') : tr('Maxfiylik siyosati')}</a>
         </p>
       </main>
     </div>

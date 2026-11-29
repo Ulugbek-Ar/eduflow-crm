@@ -20,9 +20,9 @@ export function mergeDraft<T extends object>(base: T, raw: unknown): T | null {
 // Yangi yozuv formasi qoralamasi: oyna tasodifan yopilsa ham yozilgan narsa yo'qolmaydi.
 // Tahrirlashda (enabled = false) qoralama ishlatilmaydi
 export function useFormDraft<T extends object>(name: string, enabled: boolean, initial: () => T) {
-  // Qoralama xodimga bog'lanadi (A-08): bir brauzerda boshqa xodim boshqasining yozganini ko'rmasin
-  const owner = useContext(AuthContext)?.user?.id ?? 'local'
-  const key = `apex:draft:${owner}:${name}`
+  // A-08: qoralama xodimga bog'langan — bir brauzerda boshqa xodimga ochilmaydi
+  const userId = useContext(AuthContext)?.user?.id ?? 'local'
+  const key = `apex:draft:${userId}:${name}`
   const [blank] = useState(() => JSON.stringify(initial()))
   const [restored, setRestored] = useState(() => enabled && readJson(key) !== undefined && mergeDraft(initial(), readJson(key)) !== null)
   const [form, setForm] = useState<T>(() => (enabled ? mergeDraft(initial(), readJson(key)) : null) ?? initial())
