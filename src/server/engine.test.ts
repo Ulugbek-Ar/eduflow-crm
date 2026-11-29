@@ -77,6 +77,10 @@ describe('server hisobi (engine)', () => {
     expect(r.attendance.present + r.attendance.absent).toBe(month.length)
     expect(r.attendance.rate).toBe(attendanceRate(month))
     expect(r.attendance.recent.length).toBeLessThanOrEqual(5)
+    // Qarz guruhlar bo'yicha: qismlar yig'indisi umumiy qarzga teng, har birida to'lanmagan oylar
+    expect(r.debtParts?.length).toBeGreaterThan(0)
+    expect(r.debtParts?.reduce((sum, p) => sum + p.debt, 0)).toBe(r.debt)
+    for (const p of r.debtParts ?? []) expect(p.months.length).toBeGreaterThan(0)
   })
 })
 

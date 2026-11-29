@@ -8,7 +8,7 @@
 import { isTelegramSecret } from '../_shared/bot.ts'
 import type { TelegramSecret } from '../_shared/bot.ts'
 // @ts-types="../_shared/generated/engine.d.ts"
-import { debtorReminders, tashkentNow } from '../_shared/generated/engine.js'
+import { customerReports, debtorReminders, tashkentNow } from '../_shared/generated/engine.js'
 import type { DebtorReminder } from '../_shared/generated/engine.d.ts'
 import { eskizClient, isEskizSecret, sendAll } from '../_shared/eskiz.ts'
 import type { EskizSecret } from '../_shared/eskiz.ts'
@@ -185,6 +185,28 @@ async function outboxOrg(sb: SupabaseClient, orgId: string, items: OutboxItem[],
     select(sb.from('transactions').select('id, status, deleted_at').eq('organization_id', orgId).in('id', txIds.length ? txIds : [''])),
     chatsOf(sb, orgId, ids),
   ])
+  // To'lov xabarida qolgan qarz: shu o'quvchilar bo'yicha ilova bilan bir xil hisob (engine). Xato bo'lsa — qoldiqsiz xabar
+  const payers = [...new Set(items.filter((i) => i.kind === 'payment').map((i) => i.customerId))]
+  const balances = new Map<string, { debt: number; advance: number }>()
+  if (payers.length) {
+    try {
+      const [payerRows, courses, payerTx, allGroups, payerEnrollments] = await Promise.all([
+        select(sb.from('customers').select('*').eq('organization_id', orgId).in('id', payers)),
+        rows(sb, 'courses', orgId),
+        select(sb.from('transactions').select('*').eq('organization_id', orgId).in('customer_id', payers).limit(50_000)),
+        rows(sb, 'groups', orgId),
+        select(sb.from('enrollments').select('*').eq('organization_id', orgId).in('customer_id', payers)),
+      ])
+      const reports = customerReports(
+        { settings, customers: payerRows, courses, transactions: payerTx, groups: allGroups, enrollments: payerEnrollments },
+        payers,
+        { now: tashkentNow(now), lang: 'uz' },
+      )
+      for (const r of reports) balances.set(r.customerId, { debt: r.debt, advance: r.advance })
+    } catch {
+      // Qoldiq hisoblanmadi — xabar baribir yuboriladi
+    }
+  }
   const absent = new Set(attendance.filter((a) => a.status === 'absent').map((a) => `${a.customer_id}|${a.group_id}|${String(a.date).slice(0, 10)}`))
   const paid = new Set(transactions.filter((t) => t.status === 'paid' && !t.deleted_at).map((t) => String(t.id)))
   const api = telegramApi(secret.token, fetch)
@@ -195,6 +217,7 @@ async function outboxOrg(sb: SupabaseClient, orgId: string, items: OutboxItem[],
     enabled: { absence: settings.botAbsenceAlerts !== false, payment: settings.botPaymentAlerts !== false },
     customers: new Map(customers.map((c) => [String(c.id), String(c.name)])),
     groups: new Map(groups.map((g) => [String(g.id), String(g.name)])),
+    balances,
     chats,
     stillValid: (item) =>
       item.kind === 'absence'

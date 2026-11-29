@@ -2,6 +2,29 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/) ruhida, versiyalar — [SemVer](https://semver.org/).
 
+## [1.2.5] — 2026-11-29 · ma'lumot sxemasi v12
+
+### Qo'shildi
+
+- **Bulut: internetsiz kiritilgan o'zgarishlar yo'qolmaydi.** Serverga yetib bormagan o'zgarish (faqat farqi) brauzerga
+  yoziladi (`apex:cloud-outbox:<markaz>:<xodim>`, 14 kungacha). Sahifa yopilsa yoki yangilansa ham keyingi kirishda
+  serverdagi yangi holat ustiga qo'yiladi va yuboriladi. Boshqa xodim shu orada o'zgartirgan yozuv ustidan yozilmaydi
+  (optimistik qulf), u o'chirgan yozuv qayta tiklanmaydi.
+- **Ota-onalar boti**: "To'lov qabul qilindi" xabarida qolgan qarz ("Qolgan qarz: …" yoki "Qarz yo'q ✅"). "💳 Qarz"
+  javobida qarz guruhlar va to'lanmagan oylar bo'yicha ajratiladi ("• IELTS — kechki: 1 300 000 so'm (oktabr, noyabr)").
+- **Rus tili**: Maxfiylik siyosati va Foydalanish shartlarining to'liq ruscha matni. Ruscha landing'da ruscha interfeys
+  skrinshotlari (`public/landing/ru`, `npm run screenshots -- --lang ru`).
+- **Lokal rejim sig'imi**: davomat brauzerda ixcham formatda (~6 barobar kam joy). Bir yillik tarixli
+  ~250 o'quvchi sig'adi (avval ~100). Eski `apex:attendance` kaliti o'qiladi, birlashtiriladi va ixcham kalitga
+  (`apex:attendance-c`) ko'chiriladi; zaxira (JSON) formati o'zgarmagan. Brauzer xotirasi 80% dan oshsa, ochilganda
+  ogohlantiriladi.
+- **Moliya raqamlari mustaqil tekshirildi**: maosh (foiz, belgilangan, o'quvchi boshiga), CPL, ROI, konversiya va
+  bosh sahifa KPI — qo'lda hisoblangan misolda (`src/utils/financeAudit.test.ts`). Farq topilmadi.
+
+### Tuzatildi
+
+- Rus interfeysida grafikdagi oylar (Июн, Июл…) va qisqa summalar ("млн", "тыс.") o'zbekcha chiqardi.
+
 ## [1.2.4] — 2026-11-29 · ma'lumot sxemasi v12
 
 QA audit (2026-11-18) topilmalari tuzatildi: `fix/qa-2026-11` (N-1, N-2, A-01…A-09, B-01…B-06, QA-04, 08, 09, 11…23)

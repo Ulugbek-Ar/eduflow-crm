@@ -4,6 +4,7 @@ import type { Course } from '../types/course.types'
 import type { Teacher } from '../types/teacher.types'
 import type { Enrollment, Group } from '../types/group.types'
 import type { AttendanceRecord, LessonException } from '../types/attendance.types'
+import { decodeAttendance, encodeAttendance, isCompactAttendance } from './attendanceCodec'
 import type { Branch } from '../types/branch.types'
 import type { Customer, CustomerStatus, LegacyCustomerStatus } from '../types/customer.types'
 import type { Settings } from '../types/dashboard.types'
@@ -37,7 +38,8 @@ export const STORAGE_KEYS = {
   teachers: 'apex:teachers',
   groups: 'apex:groups',
   enrollments: 'apex:enrollments',
-  attendance: 'apex:attendance',
+  // v1.2.5: ixcham format (attendanceCodec) — yangi kalit; eski 'apex:attendance' o'qiladi va birlashtiriladi
+  attendance: 'apex:attendance-c',
   lessonExceptions: 'apex:lesson-exceptions',
   // v12: filiallar
   branches: 'apex:branches',
@@ -149,13 +151,27 @@ export function clearDemoStorage(): void {
 
 // ===== Past darajadagi o'qish/yozish =====
 
+// Eski davomat kaliti (odatiy JSON ro'yxat). Yangi versiya o'qiydi, birlashtiradi va ixcham kalitga yozgach o'chiradi.
+// Alohida kalit sababi: eski versiyaga qaytilsa ham (rollback) ixcham ma'lumot "buzuq" deb o'chirib yuborilmaydi
+export const LEGACY_ATTENDANCE_KEY = 'apex:attendance'
+
 export function readJson(key: string): unknown {
   try {
     const raw = localStorage.getItem(physicalKey(key))
-    return raw === null ? undefined : (JSON.parse(raw) as unknown)
+    if (raw === null) return undefined
+    const value = JSON.parse(raw) as unknown
+    return isCompactAttendance(value) ? decodeAttendance(value) : value
   } catch {
     return undefined
   }
+}
+
+// Davomat: ixcham kalit + eski kalitda qolgan yozuvlar (bir xil dars — yangisi olinadi, normalizeData'da)
+function readAttendance(): unknown {
+  const current = readJson(STORAGE_KEYS.attendance)
+  const legacy = readJson(LEGACY_ATTENDANCE_KEY)
+  if (!Array.isArray(legacy)) return current
+  return Array.isArray(current) ? [...legacy, ...current] : legacy
 }
 
 export function getItem<T>(key: StorageKey, fallback: T, guard: (value: unknown) => value is T): T {
@@ -177,13 +193,15 @@ export function isQuotaError(error: unknown): boolean {
 
 export function setItem<T>(key: string, value: T): SaveResult {
   try {
-    const serialized = JSON.stringify(value)
+    const serialized = JSON.stringify(key === STORAGE_KEYS.attendance && Array.isArray(value) ? encodeAttendance(value) : value)
     const target = physicalKey(key)
     // Bir xil qiymatni qayta yozmaslik boshqa tablar bilan cheksiz sinxron aylanishining oldini oladi
     if (localStorage.getItem(target) !== serialized) {
       localStorage.setItem(target, serialized)
       notifyStorageChanged()
     }
+    // Ixcham kalitga yozildi — eski kalit endi kerak emas (joy bo'shaydi)
+    if (key === STORAGE_KEYS.attendance) localStorage.removeItem(physicalKey(LEGACY_ATTENDANCE_KEY))
     return SAVED
   } catch (error) {
     // Ilova xotiradagi holat bilan ishlashda davom etadi, lekin chaqiruvchi foydalanuvchini ogohlantirishi kerak
@@ -582,7 +600,7 @@ function readRaw(): RawData {
     teachers: readJson(STORAGE_KEYS.teachers),
     groups: readJson(STORAGE_KEYS.groups),
     enrollments: readJson(STORAGE_KEYS.enrollments),
-    attendance: readJson(STORAGE_KEYS.attendance),
+    attendance: readAttendance(),
     lessonExceptions: readJson(STORAGE_KEYS.lessonExceptions),
     branches: readJson(STORAGE_KEYS.branches),
   }

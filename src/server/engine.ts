@@ -32,6 +32,9 @@ export interface CustomerReport {
   // Onlayn to'lov havolasi (Payme/Click ulangan va qarz bo'lsa)
   link: string | null
   currency: string
+  // Qarz guruh/kurs bo'yicha: qaysi oylar to'lanmagan (oy nomlari — tanlangan tilda). Bir nechta guruhda o'qisa —
+  // ota-ona qaysi guruh uchun qancha qarzligini ko'radi
+  debtParts?: Array<{ label: string; debt: number; months: string[] }>
   groups: Array<{ name: string; days: string[]; startTime: string; endTime: string; room: string }>
   // Davomat faqat ikki holatda (ilova bilan bir xil): eski "kechikdi" — keldi, "sababli" — kelmadi
   attendance: { present: number; absent: number; rate: number | null; recent: Array<{ date: string; status: 'present' | 'absent'; group: string }> }
@@ -47,6 +50,28 @@ export interface DebtorReminder {
 }
 
 const alive = (rows: Row[]) => rows.filter((r) => !r.deleted_at)
+
+// Qarzni oylarga ajratish: muddati o'tgan oylar oxiridan boshlab, kutilgan summa qarzni yopguncha
+type DebtLedger = NonNullable<ReturnType<typeof customerDebt>>['ledgers'][number]
+function debtParts(ledgers: readonly DebtLedger[], lang: 'uz' | 'ru'): Array<{ label: string; debt: number; months: string[] }> {
+  return ledgers
+    .filter((l) => l.balance < 0)
+    .map((l) => {
+      const debt = -l.balance
+      const months: string[] = []
+      let covered = 0
+      for (const m of [...l.months].filter((x) => x.due && x.expected > 0).reverse()) {
+        if (covered >= debt) break
+        covered += m.expected
+        months.unshift(m.period)
+      }
+      return {
+        label: l.group?.name ?? l.course?.name ?? '—',
+        debt,
+        months: months.map((period) => `${monthName(new Date(Number(period.slice(0, 4)), Number(period.slice(5, 7)) - 1, 1), lang)}${period.slice(0, 4) === months[months.length - 1]?.slice(0, 4) ? '' : ` ${period.slice(0, 4)}`}`),
+      }
+    })
+}
 
 function money(amount: number, currency: string, lang: 'uz' | 'ru'): string {
   if (currency === 'USD') return `$${formatNumber(amount)}`
@@ -119,6 +144,7 @@ export function customerReports(rows: OrgRows, customerIds: readonly string[], o
         monthly: debt?.monthly ?? 0,
         link: amount > 0 ? paymentLink(settings, customer.phone, amount, options.lang, customer.id) : null,
         currency: settings.currency,
+        debtParts: amount > 0 ? debtParts(debt?.ledgers ?? [], options.lang) : [],
         groups: own.flatMap((e) => {
           const g = groups.find((x) => x.id === e.groupId)
           return g ? [{ name: g.name, days: g.days, startTime: g.startTime, endTime: g.endTime, room: g.room }] : []

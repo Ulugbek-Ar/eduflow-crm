@@ -619,6 +619,23 @@ function withPaymentLink(template, text, link, lang, append) {
 }
 // src/server/engine.ts
 var alive = (rows) => rows.filter((r) => !r.deleted_at);
+function debtParts(ledgers, lang) {
+	return ledgers.filter((l) => l.balance < 0).map((l) => {
+		const debt = -l.balance;
+		const months = [];
+		let covered = 0;
+		for (const m of [...l.months].filter((x) => x.due && x.expected > 0).reverse()) {
+			if (covered >= debt) break;
+			covered += m.expected;
+			months.unshift(m.period);
+		}
+		return {
+			label: l.group?.name ?? l.course?.name ?? "—",
+			debt,
+			months: months.map((period) => `${monthName(new Date(Number(period.slice(0, 4)), Number(period.slice(5, 7)) - 1, 1), lang)}${period.slice(0, 4) === months[months.length - 1]?.slice(0, 4) ? "" : ` ${period.slice(0, 4)}`}`)
+		};
+	});
+}
 function money(amount, currency, lang) {
 	if (currency === "USD") return `$${formatNumber(amount)}`;
 	return `${formatNumber(amount)} ${lang === "ru" ? "сум" : "so'm"}`;
@@ -699,6 +716,7 @@ function customerReports(rows, customerIds, options) {
 			monthly: debt?.monthly ?? 0,
 			link: amount > 0 ? paymentLink(settings, customer.phone, amount, options.lang, customer.id) : null,
 			currency: settings.currency,
+			debtParts: amount > 0 ? debtParts(debt?.ledgers ?? [], options.lang) : [],
 			groups: own.flatMap((e) => {
 				const g = groups.find((x) => x.id === e.groupId);
 				return g ? [{

@@ -51,3 +51,22 @@ describe('Tayyor saytda [qavs] ko\'rinmaydi (QA-04)', () => {
     }
   })
 })
+
+describe('Rus tilidagi huquqiy sahifalar', () => {
+  it('til rus bo\'lsa — matn ruscha, "namuna" bo\'lmagan to\'liq hujjat', async () => {
+    window.history.replaceState(null, '', '/privacy')
+    vi.resetModules()
+    const i18n = await import('../i18n')
+    i18n.setDictionary('ru', {})
+    const { LegalPage } = await import('./LegalPage')
+    const view = render(<LegalPage />)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Политика конфиденциальности')
+    expect(view.container.querySelector('main')?.getAttribute('lang')).toBe('ru')
+    expect(view.container.textContent).not.toContain('по запросу.')
+    view.unmount()
+    window.history.replaceState(null, '', '/terms')
+    render(<LegalPage />)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Условия использования')
+    i18n.setDictionary('uz', null)
+  })
+})

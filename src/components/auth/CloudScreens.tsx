@@ -10,6 +10,7 @@ import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { PasswordInput } from '../ui/PasswordInput'
 import { AuthBrand } from './LoginScreen'
+import { outboxKey } from '../../data/cloudOutbox'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -112,7 +113,7 @@ export function CloudSignUpScreen({ cloud, onBack }: { cloud: CloudAuthExtras; o
 }
 
 // Markaz ma'lumoti serverdan yuklangach panel ochiladi; xato bo'lsa — qayta urinish
-export function CloudDataGate({ cloud, children }: { cloud: CloudAuthExtras; children: ReactNode }) {
+export function CloudDataGate({ cloud, userId, children }: { cloud: CloudAuthExtras; userId?: string; children: ReactNode }) {
   const [binding, setBinding] = useState<CloudBinding | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -122,7 +123,16 @@ export function CloudDataGate({ cloud, children }: { cloud: CloudAuthExtras; chi
   const load = useEffectEvent((isAlive: () => boolean) => {
     cloud
       .loadSnapshot()
-      .then((snapshot) => isAlive() && setBinding({ initial: snapshot, sync: cloud.createSync(snapshot), reload: () => cloud.loadSnapshot() }))
+      .then(
+        (snapshot) =>
+          isAlive() &&
+          setBinding({
+            initial: snapshot,
+            sync: cloud.createSync(snapshot),
+            reload: () => cloud.loadSnapshot(),
+            outboxKey: orgId && userId ? outboxKey(orgId, userId) : undefined,
+          }),
+      )
       .catch((e: unknown) => isAlive() && setError(e instanceof Error ? e.message : String(e)))
   })
   useEffect(() => {

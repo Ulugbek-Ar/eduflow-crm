@@ -32,9 +32,11 @@ import {
   LIST_KEYS,
   STORAGE_KEYS,
 } from '../services/storage.service'
+import { estimateStorageUsage } from '../services/storage.service'
 import type { ListKey, SaveResult, StoredData } from '../services/storage.service'
 import type { CloudSnapshot, CloudSync } from '../data/supabase'
 import { SyncConflictError } from '../data/syncConflict'
+import { buildOutbox, loadOutbox, rebaseOutbox, saveOutbox } from '../data/cloudOutbox'
 import type { Settings } from '../types/dashboard.types'
 import type { Customer, CustomerFilters, CustomerInput, CustomerSortKey } from '../types/customer.types'
 import type { DateRange, ModalState, ModalType, Section, SortState } from '../types/dashboard.types'
@@ -110,7 +112,12 @@ export interface CloudBinding {
   sync: CloudSync
   // Serverdan yangi holat (boshqa xodimlar o'zgarishlari): oyna ochilganda, internet qaytganda va davriy
   reload?: () => Promise<CloudSnapshot>
+  // Yuborilmagan o'zgarishlar shu kalit bilan brauzerga yoziladi (markaz + xodim bo'yicha)
+  outboxKey?: string
 }
+
+// Lokal rejim: shu foizdan oshsa ochilganda ogohlantiriladi (Sozlamalar → Ma'lumotlar dagi chegara bilan bir xil)
+export const STORAGE_WARNING_PERCENT = 80
 
 // Bulut: boshqa xodimlar kiritgan o'zgarishlarni olib kelish oralig'i
 export const CLOUD_REFRESH_MS = 90_000
@@ -142,7 +149,17 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
   useEffect(() => {
     if (tourOpen) markTourDone(tourKey)
   }, [tourOpen, tourKey])
-  const [initial] = useState(() => (cloud ? { data: cloud.initial.data, dropped: 0 } : loadData()))
+  // Bulut: oldingi seansdan yuborilmay qolgan o'zgarishlar serverdagi yangi holat ustiga qo'yiladi
+  const [restoredOutbox] = useState(() => {
+    if (!cloud?.outboxKey) return null
+    const outbox = loadOutbox(cloud.outboxKey)
+    if (!outbox) {
+      saveOutbox(cloud.outboxKey, null)
+      return null
+    }
+    return rebaseOutbox(cloud.initial.data, outbox)
+  })
+  const [initial] = useState(() => (cloud ? { data: restoredOutbox?.data ?? cloud.initial.data, dropped: 0 } : loadData()))
   const [trash, setTrash] = useState(() => (cloud ? cloud.initial.trash : loadTrash()))
   // Saqlanmagan o'zgarishlar bayrog'i renderga ta'sir qilmaydi, shuning uchun ref
   const unsavedRef = useRef(false)
@@ -194,6 +211,16 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     if (initial.backupError) toast.error(tr('Yangilanishdan oldingi zaxira nusxasi saqlanmadi (brauzer xotirasi to\'lgan). Sozlamalar → Ma\'lumotlar\'dan JSON zaxira yuklab oling.'))
   }, [initial.backupError, toast])
 
+  // Lokal rejim: brauzer xotirasi (~5 MB) to'lib qolayotgan bo'lsa — saqlash xatosidan OLDIN ogohlantirish
+  // Faqat ochilganda bir marta o'lchanadi
+  const [startupUsage] = useState(() => (cloud || isDemoMode() ? 0 : estimateStorageUsage().percent))
+  const usageNoticeRef = useRef(false)
+  useEffect(() => {
+    if (startupUsage < STORAGE_WARNING_PERCENT || usageNoticeRef.current) return
+    usageNoticeRef.current = true
+    toast.error(tr('Brauzer xotirasi {0}% to\'lgan. JSON zaxira oling; markaz kattalashgan bo\'lsa — bulutli rejimga o\'ting (Sozlamalar → Ma\'lumotlar).', { 0: Math.round(startupUsage) }))
+  }, [startupUsage, toast])
+
   useEffect(() => {
     if (initial.dropped > 0 && !startupNoticeRef.current) {
       startupNoticeRef.current = true
@@ -213,13 +240,22 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
   // Har bir ro'yxat o'zgarganda alohida yoziladi; natija reportSave orqali kuzatiladi
   // Bulut: oxirgi muvaffaqiyatli yuborilgan holat va navbat (o'zgarishlar ketma-ket, faqat farqi yuboriladi).
   // Xato bo'lsa holat yangilanmaydi — keyingi o'zgarishda farq qayta yuboriladi
-  const synced = useRef(initial.data)
+  const synced = useRef(restoredOutbox?.synced ?? initial.data)
   // Ilovadagi eng oxirgi holat (yuborilgan-yuborilmaganidan qat'i nazar) — qayta urinish va yangilash uchun
   const latest = useRef<StoredData>(initial.data)
   const queue = useRef<Promise<void>>(Promise.resolve())
+  // Brauzerda yuborilmagan o'zgarishlar yozuvi bor — har o'zgarishda yangilanadi, hammasi yetib borgach o'chiriladi
+  const outboxDirty = useRef(restoredOutbox !== null)
+  const persistOutbox = useEffectEvent(() => {
+    if (!cloud?.outboxKey) return
+    const outbox = buildOutbox(synced.current, latest.current)
+    saveOutbox(cloud.outboxKey, outbox)
+    outboxDirty.current = outbox !== null
+  })
   const pushCloud = useEffectEvent(<K extends ListKey | 'settings'>(key: K, next: StoredData[K]) => {
     if (!cloud) return
     latest.current = { ...latest.current, [key]: next }
+    if (outboxDirty.current) persistOutbox()
     if (synced.current[key] === next) return
     queue.current = queue.current.then(async () => {
       const prev = synced.current[key]
@@ -227,23 +263,36 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
         if (key === 'settings') await cloud.sync.settings(next as Settings)
         else await cloud.sync.list(key as ListKey, prev as never, next as never)
         synced.current = { ...synced.current, [key]: next }
+        if (outboxDirty.current) persistOutbox()
         onSaved(key, { ok: true })
       } catch (error) {
         // B-04: boshqa xodim shu yozuvni o'zgartirgan — ustidan yozilmaydi, serverdagi holat olib kelinadi
         if (error instanceof SyncConflictError) {
           synced.current = { ...synced.current, [key]: next }
           latest.current = { ...latest.current, [key]: next }
+          if (outboxDirty.current) persistOutbox()
           onSaved(key, { ok: true })
           toast.error(tr('Boshqa xodim {0} ta yozuvni siz bilan bir vaqtda o\'zgartirgan — sizning o\'zgarishingiz saqlanmadi, yangi holat yuklandi', { 0: error.ids.length }))
           setConflicts((n) => n + 1)
           return
         }
+        // Sahifa yopilsa ham yo'qolmasin — brauzerga yoziladi, internet qaytganda yoki keyingi kirishda yuboriladi
+        persistOutbox()
         onSaved(key, { ok: false, reason: 'network' })
       }
     })
   })
 
+  const outboxNoticeRef = useRef(false)
+  useEffect(() => {
+    if (!restoredOutbox || outboxNoticeRef.current) return
+    outboxNoticeRef.current = true
+    if (restoredOutbox.restored > 0) toast.info(tr('Oldingi seansda internet yo\'qligida kiritilgan {0} ta o\'zgarish tiklandi va serverga yuborilmoqda', { 0: restoredOutbox.restored }))
+    if (restoredOutbox.skipped > 0) toast.error(tr('{0} ta o\'zgarish saqlanmadi: boshqa xodim bu yozuvlarni o\'chirgan', { 0: restoredOutbox.skipped }))
+  }, [restoredOutbox, toast])
+
   useEffect(() => (cloud ? pushCloud('branches', branches) : onSaved(STORAGE_KEYS.branches, setItem(STORAGE_KEYS.branches, branches))), [branches, cloud])
+  const latestDiffers = useEffectEvent(() => ([...LIST_KEYS, 'settings'] as const).some((key) => latest.current[key] !== synced.current[key]))
   // Yuborilmay qolgan o'zgarishlar (internet yo'q edi) — qayta yuboriladi
   const retryCloud = useEffectEvent(() => {
     for (const key of [...LIST_KEYS, 'settings'] as const) {
@@ -305,13 +354,19 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     const onVisible = () => {
       if (document.visibilityState === 'visible') onOnline()
     }
+    // Sahifa yopilayotganda yuborilmagan o'zgarish bo'lsa — brauzerga yoziladi
+    const onHide = () => {
+      if (outboxDirty.current || latestDiffers()) persistOutbox()
+    }
     window.addEventListener('online', onOnline)
+    window.addEventListener('pagehide', onHide)
     document.addEventListener('visibilitychange', onVisible)
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible' && navigator.onLine !== false) onOnline()
     }, CLOUD_REFRESH_MS)
     return () => {
       window.removeEventListener('online', onOnline)
+      window.removeEventListener('pagehide', onHide)
       document.removeEventListener('visibilitychange', onVisible)
       window.clearInterval(timer)
     }

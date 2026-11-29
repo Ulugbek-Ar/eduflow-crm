@@ -37,9 +37,17 @@ export interface StudentReport {
   monthly: number
   link: string | null
   currency: string
+  // Qarz guruh bo'yicha va to'lanmagan oylar (engine.customerReports)
+  debtParts?: Array<{ label: string; debt: number; months: string[] }>
   groups: Array<{ name: string; days: string[]; startTime: string; endTime: string; room: string }>
   // Davomat faqat ikki holatda (ilova bilan bir xil): eski "kechikdi" — keldi, "sababli" — kelmadi
   attendance: { present: number; absent: number; rate: number | null; recent: Array<{ date: string; status: 'present' | 'absent'; group: string }> }
+}
+
+// "To'lov qabul qilindi" xabari uchun: to'lovdan keyingi holat
+export interface Balance {
+  debt: number
+  advance: number
 }
 
 export interface BotStore {
@@ -82,6 +90,9 @@ const TEXT = {
     absenceToday: (name: string, group: string) => `⚠️ ${name} bugun darsga kelmadi (${group}).`,
     absence: (name: string, group: string, date: string) => `⚠️ ${name} ${date} kuni darsga kelmadi (${group}).`,
     payment: (name: string, money: string, via: string) => `✅ To'lov qabul qilindi: ${money}${via} — ${name}. Rahmat!`,
+    remaining: (money: string) => `Qolgan qarz: ${money}`,
+    settled: 'Qarz yo\'q ✅',
+    debtPart: (label: string, money: string, months: string) => `• ${label}: ${money}${months ? ` (${months})` : ''}`,
     currency: 'so\'m',
   },
   ru: {
@@ -114,6 +125,9 @@ const TEXT = {
     absenceToday: (name: string, group: string) => `⚠️ ${name}: сегодня пропуск урока (${group}).`,
     absence: (name: string, group: string, date: string) => `⚠️ ${name}: пропуск урока ${date} (${group}).`,
     payment: (name: string, money: string, via: string) => `✅ Оплата получена: ${money}${via} — ${name}. Спасибо!`,
+    remaining: (money: string) => `Остаток долга: ${money}`,
+    settled: 'Долга нет ✅',
+    debtPart: (label: string, money: string, months: string) => `• ${label}: ${money}${months ? ` (${months})` : ''}`,
     currency: 'сум',
   },
 } as const
@@ -153,6 +167,9 @@ export function formatReports(kind: 'debt' | 'attendance' | 'schedule', reports:
       if (kind === 'debt') {
         const lines = [r.debt > 0 ? t.debt(r.name, money(r.debt, r.currency, lang)) : t.noDebt(r.name)]
         if (r.debt === 0 && r.advance > 0) lines.push(t.advance(money(r.advance, r.currency, lang)))
+        // Qaysi guruh va qaysi oylar uchun (bitta guruhda ham oylar ko'rsatiladi)
+        const parts = r.debt > 0 ? (r.debtParts ?? []) : []
+        for (const p of parts) lines.push(t.debtPart(p.label, money(p.debt, r.currency, lang), p.months.join(', ')))
         // To'lov havolasi — xabar ostidagi tugma (payButtons), matnda uzun URL yo'q
         return lines.join('\n')
       }
@@ -183,10 +200,12 @@ export function payButtons(reports: readonly StudentReport[], lang: Lang): LinkB
   }))
 }
 
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
 // Navbatdagi xabar (cron): dars qoldirildi yoki to'lov qabul qilindi
 export function notificationText(
   item: { kind: 'absence' | 'payment'; payload: Record<string, unknown> },
-  ctx: { name: string; groupName: string; currency: string; today: string },
+  ctx: { name: string; groupName: string; currency: string; today: string; balance?: Balance | null },
   lang: Lang,
 ): string {
   const t = TEXT[lang]
@@ -195,7 +214,12 @@ export function notificationText(
     return date === ctx.today || !date ? t.absenceToday(ctx.name, ctx.groupName) : t.absence(ctx.name, ctx.groupName, displayDate(date))
   }
   const provider = item.payload.provider === 'payme' ? ' (Payme)' : item.payload.provider === 'click' ? ' (Click)' : ''
-  return t.payment(ctx.name, money(Number(item.payload.amount) || 0, ctx.currency, lang), provider)
+  const text = t.payment(ctx.name, money(Number(item.payload.amount) || 0, ctx.currency, lang), provider)
+  // To'lovdan keyingi qoldiq: qarz qolgan bo'lsa — summasi, yo'q bo'lsa — "Qarz yo'q" (avans bo'lsa — u ham)
+  if (!ctx.balance) return text
+  if (ctx.balance.debt > 0) return `${text}\n${t.remaining(money(ctx.balance.debt, ctx.currency, lang))}`
+  const advance = ctx.balance.advance > 0 ? `\n${capitalize(t.advance(money(ctx.balance.advance, ctx.currency, lang)))}` : ''
+  return `${text}\n${t.settled}${advance}`
 }
 
 // center — markaz telefoni va manzili (QA-13: "Markaz bilan bog'lanish" tugmasi)

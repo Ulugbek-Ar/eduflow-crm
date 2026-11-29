@@ -296,7 +296,7 @@ function AuthGate() {
   // Bulutli rejim: ma'lumot serverdan (sozlash ustasi o'rniga — Bosh sahifadagi "Boshlash" ro'yxati)
   if (cloud) {
     return (
-      <CloudDataGate key={user.id} cloud={cloud}>
+      <CloudDataGate key={user.id} cloud={cloud} userId={user.id}>
         <Shell />
       </CloudDataGate>
     )

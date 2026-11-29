@@ -1,7 +1,7 @@
 // Xabarlar navbati (notification_outbox) — sof mantiq (Deno va Vitest'da bir xil). Cron har 5 daqiqada chaqiradi:
 // dars qoldirildi / to'lov qabul qilindi xabarlarini ota-onaning Telegram chatlariga, o'zi tanlagan tilda yuboradi.
 import { notificationText } from './telegram.ts'
-import type { Lang, TelegramResult } from './telegram.ts'
+import type { Balance, Lang, TelegramResult } from './telegram.ts'
 
 export const OUTBOX_MAX_ATTEMPTS = 3
 // O'qituvchi xato belgilagan "Kelmadi"ni tuzatishga ulgursin
@@ -27,6 +27,8 @@ export interface OutboxContext {
   // O'chirilmagan o'quvchilar: id -> ism
   customers: ReadonlyMap<string, string>
   groups: ReadonlyMap<string, string>
+  // To'lov xabari uchun o'quvchining hozirgi qarzi/avansi (bo'lmasa — qoldiqsiz xabar)
+  balances?: ReadonlyMap<string, Balance>
   chats: ReadonlyMap<string, ReadonlyArray<{ chatId: number; lang: Lang }>>
   // Voqea hali ham to'g'rimi: "Kelmadi" o'zgartirilmagan, to'lov bekor qilinmagan
   stillValid: (item: OutboxItem) => boolean
@@ -88,7 +90,7 @@ export async function deliverOutbox(items: readonly OutboxItem[], ctx: OutboxCon
     let delivered = 0
     let failure = ''
     for (const chat of chats) {
-      const text = notificationText({ kind: item.kind, payload: item.payload }, { name, groupName, currency: ctx.currency, today: ctx.today }, chat.lang)
+      const text = notificationText({ kind: item.kind, payload: item.payload }, { name, groupName, currency: ctx.currency, today: ctx.today, balance: item.kind === 'payment' ? ctx.balances?.get(item.customerId) : null }, chat.lang)
       const result = await ctx.send(chat.chatId, text, chat.lang).catch(() => null)
       if (result?.ok) delivered += 1
       else if (result?.status === 403) await ctx.unlink(item.customerId, chat.chatId)

@@ -106,6 +106,14 @@ describe('Telegram bot (ota-onalar uchun)', () => {
 
   it('hisobot matnlari: qarz yo\'q va avans, darssiz, guruhsiz; buyruqlar tahlili', () => {
     expect(formatReports('debt', [report({ debt: 0, advance: 100_000, link: null })], 'uz')).toBe('Aziza Karimova: qarz yo\'q ✅\noldindan to\'langan: 100 000 so\'m')
+    // Qarz guruh va oylar bo'yicha
+    const parts = [
+      { label: 'IELTS — kechki', debt: 1_300_000, months: ['oktabr', 'noyabr'] },
+      { label: 'Matematika', debt: 400_000, months: ['noyabr'] },
+    ]
+    expect(formatReports('debt', [report({ debt: 1_700_000, debtParts: parts })], 'uz')).toBe(
+      'Aziza Karimova: qarz 1 700 000 so\'m\n• IELTS — kechki: 1 300 000 so\'m (oktabr, noyabr)\n• Matematika: 400 000 so\'m (noyabr)',
+    )
     expect(formatReports('attendance', [report({ attendance: { present: 0, absent: 0, rate: null, recent: [] } })], 'ru')).toContain('посещаемости нет')
     expect(formatReports('schedule', [report({ groups: [] })], 'uz')).toBe('Aziza Karimova: hozir guruhda emas')
     expect(parseInput('/start@EduBot kod')).toEqual({ command: 'start', arg: 'kod' })
@@ -118,6 +126,11 @@ describe('Telegram bot (ota-onalar uchun)', () => {
     expect(notificationText({ kind: 'absence', payload: { date: '2026-11-08' } }, ctx, 'uz')).toBe('⚠️ Aziza bugun darsga kelmadi (IELTS — kechki).')
     expect(notificationText({ kind: 'absence', payload: { date: '2026-11-06' } }, ctx, 'ru')).toBe('⚠️ Aziza: пропуск урока 06.11.2026 (IELTS — kechki).')
     expect(notificationText({ kind: 'payment', payload: { amount: 650000, provider: 'payme' } }, ctx, 'uz')).toBe('✅ To\'lov qabul qilindi: 650 000 so\'m (Payme) — Aziza. Rahmat!')
+    // To'lovdan keyingi qoldiq
+    const pay = { kind: 'payment' as const, payload: { amount: 300000 } }
+    expect(notificationText(pay, { ...ctx, balance: { debt: 350000, advance: 0 } }, 'uz')).toBe('✅ To\'lov qabul qilindi: 300 000 so\'m — Aziza. Rahmat!\nQolgan qarz: 350 000 so\'m')
+    expect(notificationText(pay, { ...ctx, balance: { debt: 0, advance: 0 } }, 'ru')).toBe('✅ Оплата получена: 300 000 сум — Aziza. Спасибо!\nДолга нет ✅')
+    expect(notificationText(pay, { ...ctx, balance: { debt: 0, advance: 50000 } }, 'uz')).toContain('Qarz yo\'q ✅\nOldindan to\'langan: 50 000 so\'m')
   })
 
   it('Bot API: sendMessage tugmalar bilan, xato tavsifi', async () => {

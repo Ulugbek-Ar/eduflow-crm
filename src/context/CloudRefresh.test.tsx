@@ -99,4 +99,32 @@ describe('Bulut: internet qaytganda va boshqa xodim o\'zgarishlari', () => {
     await flush()
     expect(screen.getByTestId('names').textContent).toContain('Yangi Mijoz')
   })
+
+  it('internetsiz kiritilgan o\'zgarish sahifa yopilsa ham yo\'qolmaydi: keyingi kirishda tiklanib yuboriladi', async () => {
+    const outboxKey = 'apex:cloud-outbox:org-1:u-1'
+    const offline = vi.fn(async () => {
+      throw new Error('Failed to fetch')
+    })
+    const sync1 = { list: offline, settings: vi.fn(async () => undefined), setTrash: vi.fn(), purge: vi.fn() } as unknown as CloudSync
+    const first = renderWith({ initial: snapshot(['Ali']), sync: sync1, outboxKey })
+    await act(async () => screen.getByText('add').click())
+    await flush()
+    expect(localStorage.getItem(outboxKey)).toContain('Yangi Mijoz')
+    // Sahifa yopildi
+    first.unmount()
+
+    // Keyingi kirish: serverda boshqa xodim qo'shgan yozuv ham bor
+    const list = vi.fn(async () => undefined)
+    const sync2 = { list, settings: vi.fn(async () => undefined), setTrash: vi.fn(), purge: vi.fn() } as unknown as CloudSync
+    renderWith({ initial: snapshot(['Ali', 'Vali']), sync: sync2, outboxKey })
+    await flush()
+    expect(screen.getByTestId('names').textContent).toBe('Ali,Vali,Yangi Mijoz')
+    expect(list).toHaveBeenCalledTimes(1)
+    const [key, prev, next] = list.mock.calls[0] as unknown as [string, Array<{ name: string }>, Array<{ name: string }>]
+    expect(key).toBe('customers')
+    expect(prev.map((c) => c.name)).toEqual(['Ali', 'Vali'])
+    expect(next.map((c) => c.name)).toEqual(['Ali', 'Vali', 'Yangi Mijoz'])
+    // Yetib borgach brauzerdagi yozuv o'chiriladi
+    expect(localStorage.getItem(outboxKey)).toBeNull()
+  })
 })
