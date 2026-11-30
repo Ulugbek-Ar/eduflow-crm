@@ -11,7 +11,7 @@ import { getInitials } from '../../utils/customers'
 import { scrollToId } from '../../utils/scroll'
 import { Dropdown } from '../ui/Dropdown'
 import { useSyncExternalStore } from 'react'
-import { canInstall, promptInstall, subscribePwa } from '../../pwa'
+import { canInstall, needsIosInstallHint, promptInstall, subscribePwa } from '../../pwa'
 
 export function ProfileMenu() {
   const { setActiveSection, unsyncedChanges, discardUnsynced } = useDashboard()
@@ -71,6 +71,25 @@ export function ProfileMenu() {
               icon: resolved === 'dark' ? 'sun' : 'moon',
               onSelect: () => setPreference(resolved === 'dark' ? 'light' : 'dark'),
             },
+            ...(!installable && needsIosInstallHint()
+              ? [
+                  {
+                    id: 'install-ios',
+                    label: tr('Ilovani o\'rnatish'),
+                    description: tr('iPhone: Ulashish → Bosh ekranga qo\'shish'),
+                    icon: 'download' as const,
+                    onSelect: () => {
+                      void confirm({
+                        title: tr('iPhone\'ga o\'rnatish'),
+                        message: tr('1. Sahifani Safari\'da oching. 2. Pastdagi "Ulashish" tugmasini bosing (kvadrat va yuqoriga strelka). 3. "Bosh ekranga qo\'shish"ni tanlang va "Qo\'shish"ni bosing. Ilova bosh ekranda paydo bo\'ladi va internetsiz ham ochiladi.'),
+                        confirmLabel: tr('Tushunarli'),
+                        cancelLabel: tr('Yopish'),
+                        tone: 'primary',
+                      })
+                    },
+                  },
+                ]
+              : []),
             ...(installable
               ? [
                   {

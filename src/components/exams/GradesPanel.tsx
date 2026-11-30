@@ -4,6 +4,8 @@ import { useDashboard } from '../../context/useDashboard'
 import { useConfirm } from '../../hooks/useConfirm'
 import { useToday } from '../../hooks/useToday'
 import { tr } from '../../i18n'
+import { exportRows } from '../../services/export.service'
+import type { ExportColumn, ExportFormat } from '../../services/export.service'
 import type { Exam } from '../../types/exam.types'
 import { examAverage, formatScore, parseScore, studentAverage } from '../../utils/exams'
 import { enrollmentActiveOn } from '../../utils/groups'
@@ -23,7 +25,7 @@ interface ExamDraft {
 // Guruh kartasi → "Baholar": imtihonlar (ustunlar) × o'quvchilar (qatorlar). Katakka ball yoziladi (bo'sh — baho yo'q),
 // Enter yoki katakdan chiqqanda saqlanadi. O'ng ustun — o'quvchi o'rtachasi (foiz), pastki qator — imtihon o'rtachasi
 export function GradesPanel({ groupId }: { groupId: string }) {
-  const { getGroup, exams, enrollments, getCustomerName, addExam, updateExam, removeExam, setGrade, canGrade, formatDate, settings } = useDashboard()
+  const { getGroup, exams, enrollments, getCustomerName, addExam, updateExam, removeExam, setGrade, canGrade, formatDate, settings, logExport } = useDashboard()
   const confirm = useConfirm()
   const today = useToday()
   const [draft, setDraft] = useState<ExamDraft | null>(null)
@@ -37,6 +39,25 @@ export function GradesPanel({ groupId }: { groupId: string }) {
   const members = [
     ...new Set(enrollments.filter((e) => e.groupId === group.id && (enrollmentActiveOn(e, today) || graded.has(e.customerId))).map((e) => e.customerId)),
   ].sort((a, b) => getCustomerName(a).localeCompare(getCustomerName(b)))
+
+  // Jadval ko'rinishidagidek: o'quvchi × imtihon (ball), o'rtacha foiz
+  const exportGrades = (format: ExportFormat) => {
+    const columns: ExportColumn<string>[] = [
+      { header: tr('O\'quvchi'), value: (id) => getCustomerName(id), width: 180 },
+      ...list.map((exam) => ({
+        header: `${exam.title} (${formatDate(exam.date)}, max ${formatScore(exam.maxScore)})`,
+        value: (id: string) => exam.scores[id] ?? '',
+        type: 'number' as const,
+        width: 110,
+      })),
+      { header: tr('O\'rtacha, %'), value: (id) => {
+        const average = studentAverage(list, id)
+        return average === null ? '' : Math.round(average * 10) / 10
+      }, type: 'number', width: 90 },
+    ]
+    exportRows(`baholar-${group.name.toLowerCase().replace(/[^a-z0-9]+/gi, '-')}`, members, columns, format, { delimiter: settings.csvDelimiter, sheetName: tr('Baholar') })
+    logExport(`${tr('Baholar')}: ${group.name} — ${format === 'csv' ? 'CSV' : 'Excel'}`)
+  }
 
   const openNew = () => {
     setError('')
@@ -80,11 +101,23 @@ export function GradesPanel({ groupId }: { groupId: string }) {
         <p className="muted">
           {list.length === 0 ? tr('Hali imtihon yo\'q.') : tr('{0} ta imtihon · o\'rtacha — foizda (har imtihon teng og\'irlikda)', { 0: list.length })}
         </p>
-        {editable && !draft && (
-          <Button size="sm" icon="plus" onClick={openNew}>
-            {tr('Imtihon qo\'shish')}
-          </Button>
-        )}
+        <span className="grades-actions">
+          {list.length > 0 && members.length > 0 && (
+            <>
+              <Button size="sm" variant="ghost" icon="download" onClick={() => exportGrades('csv')}>
+                CSV
+              </Button>
+              <Button size="sm" variant="ghost" icon="sheet" onClick={() => exportGrades('xls')}>
+                Excel
+              </Button>
+            </>
+          )}
+          {editable && !draft && (
+            <Button size="sm" icon="plus" onClick={openNew}>
+              {tr('Imtihon qo\'shish')}
+            </Button>
+          )}
+        </span>
       </div>
 
       {draft && (

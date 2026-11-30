@@ -3,6 +3,7 @@ import { CustomerTable } from './components/customers/CustomerTable'
 import { DemoBar } from './components/layout/DemoBar'
 import { MobileNav } from './components/layout/MobileNav'
 import { OfflineBanner } from './components/layout/OfflineBanner'
+import { TeacherToday, TodayLessons } from './components/attendance/TodayLessons'
 import { UpdateBanner } from './components/layout/UpdateBanner'
 import { SubscriptionBanner } from './components/layout/SubscriptionBanner'
 import { PeriodBar } from './components/layout/PeriodBar'
@@ -53,11 +54,8 @@ function ActiveSection() {
         <div className="stack">
           <GettingStarted />
           <KpiCards />
-          {can('groups.view') && (
-            <Suspense fallback={null}>
-              <TodayLessons />
-            </Suspense>
-          )}
+          {/* Bosh sahifaning bir qismi — alohida bo'lakda emas: kech paydo bo'lib grafiklarni siljitmasin (CLS) */}
+          {can('groups.view') && <TodayLessons />}
           <div className="overview-grid">
             <RevenueChart />
             <SourceDistribution />
@@ -114,7 +112,6 @@ const loadGroupsPanel = (opts?: { reload: boolean }) => loadWithRetry(() => impo
 const loadGroupDetail = (opts?: { reload: boolean }) => loadWithRetry(() => import('./components/groups/GroupDetail'), opts)
 const loadGroupForm = (opts?: { reload: boolean }) => loadWithRetry(() => import('./components/groups/GroupFormModal'), opts)
 const loadTeachersPanel = (opts?: { reload: boolean }) => loadWithRetry(() => import('./components/teachers/TeachersPanel'), opts)
-const loadTodayLessons = (opts?: { reload: boolean }) => loadWithRetry(() => import('./components/attendance/TodayLessons'), opts)
 const loadAttendancePanel = (opts?: { reload: boolean }) => loadWithRetry(() => import('./components/attendance/AttendancePanel'), opts)
 const loadSchedulePanel = (opts?: { reload: boolean }) => loadWithRetry(() => import('./components/schedule/SchedulePanel'), opts)
 const loadTeacherForm = (opts?: { reload: boolean }) => loadWithRetry(() => import('./components/teachers/TeacherFormModal'), opts)
@@ -134,8 +131,6 @@ const GroupsPanel = lazy(() => loadGroupsPanel().then((m) => ({ default: m.Group
 const GroupDetail = lazy(() => loadGroupDetail().then((m) => ({ default: m.GroupDetail })))
 const GroupFormModal = lazy(() => loadGroupForm().then((m) => ({ default: m.GroupFormModal })))
 const TeachersPanel = lazy(() => loadTeachersPanel().then((m) => ({ default: m.TeachersPanel })))
-const TodayLessons = lazy(() => loadTodayLessons().then((m) => ({ default: m.TodayLessons })))
-const TeacherToday = lazy(() => loadTodayLessons().then((m) => ({ default: m.TeacherToday })))
 const AttendancePanel = lazy(() => loadAttendancePanel().then((m) => ({ default: m.AttendancePanel })))
 const SchedulePanel = lazy(() => loadSchedulePanel().then((m) => ({ default: m.SchedulePanel })))
 const TeacherFormModal = lazy(() => loadTeacherForm().then((m) => ({ default: m.TeacherFormModal })))
@@ -150,7 +145,7 @@ const SECTION_LOADERS: Partial<Record<Section, Array<(opts?: { reload: boolean }
   settings: [loadSettingsPanel],
   courses: [loadCoursesPanel, loadCourseForm],
   analytics: [loadAnalyticsPanel],
-  groups: [loadGroupsPanel, loadGroupDetail, loadGroupForm, loadTodayLessons],
+  groups: [loadGroupsPanel, loadGroupDetail, loadGroupForm],
   schedule: [loadSchedulePanel],
   attendance: [loadAttendancePanel],
   teachers: [loadTeachersPanel, loadTeacherForm],

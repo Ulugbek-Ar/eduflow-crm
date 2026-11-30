@@ -556,6 +556,33 @@ export class CloudSync {
     }
   }
 
+  // v1.3: imtihon (ballari bilan) — savatchasiz, lekin optimistik qulf bilan: ikki xodim bir imtihonni bir vaqtda
+  // o'zgartirsa, keyingisi oldingisining ustidan yozmaydi (SyncConflictError -> serverdagi holat yuklanadi)
+  private async versionedPlain<T extends { id: string; updatedAt?: string }>(
+    table: 'exams',
+    changes: Changes<T>,
+    toRow: (item: T, org: string) => Row,
+    conflict: string,
+    prev: readonly T[],
+  ) {
+    const before = new Map(prev.map((item) => [item.id, item]))
+    const updated = changes.upserts.filter((item) => before.has(item.id)).map((item) => item.id)
+    let conflicts: string[] = []
+    if (updated.length) {
+      const server = await this.serverVersions(table, updated)
+      conflicts = updated.filter((id) => {
+        if (!server.has(id)) return false
+        const current = server.get(id) ?? null
+        return current !== null && current !== this.versions.get(`${table}:${id}`) && current !== versionMs(before.get(id)?.updatedAt)
+      })
+    }
+    const upserts = changes.upserts.filter((item) => !conflicts.includes(item.id))
+    await this.plain(table, { upserts, removedIds: changes.removedIds }, toRow, conflict)
+    // Server updated_at ni o'zi qo'yadi (trigger) — yangi yozuvlar uchun ham eslab qolinadi (keyingi tahrir konflikt emas)
+    if (upserts.length) for (const [id, version] of await this.serverVersions(table, upserts.map((item) => item.id))) this.versions.set(`${table}:${id}`, version)
+    if (conflicts.length) throw new SyncConflictError(conflicts)
+  }
+
   // Onlayn to'lovlar (Payme/Click Edge Function'lari yozgan kirimlar): shu vaqtdan keyin o'zgarganlari
   async providerPayments(since: string): Promise<StoredData['transactions']> {
     const { data, error } = await getClient()
@@ -592,7 +619,7 @@ export class CloudSync {
         return this.plain('branches', diffById(prev as StoredData['branches'], next as StoredData['branches']), branchToRow, 'organization_id,id')
       // Imtihon (ballari bilan) — bitta qator; o'chirilsa butunlay
       case 'exams':
-        return this.plain('exams', diffById(prev as StoredData['exams'], next as StoredData['exams']), examToRow, 'organization_id,id')
+        return this.versionedPlain('exams', diffById(prev as StoredData['exams'], next as StoredData['exams']), examToRow, 'organization_id,id', prev as StoredData['exams'])
       default:
         return this.plain(
           'lesson_exceptions',

@@ -28,7 +28,7 @@ export function TelegramSettings() {
   const [token, setToken] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [alerts, setAlerts] = useState({ absence: settings.botAbsenceAlerts, payment: settings.botPaymentAlerts })
+  const [alerts, setAlerts] = useState({ absence: settings.botAbsenceAlerts, payment: settings.botPaymentAlerts, grade: settings.botGradeAlerts })
 
   useEffect(() => {
     let alive = true
@@ -74,7 +74,7 @@ export function TelegramSettings() {
 
   const saveAlerts = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    updateSettings({ ...settings, botAbsenceAlerts: alerts.absence, botPaymentAlerts: alerts.payment }, { silent: true })
+    updateSettings({ ...settings, botAbsenceAlerts: alerts.absence, botPaymentAlerts: alerts.payment, botGradeAlerts: alerts.grade }, { silent: true })
     toast.success(tr('Saqlandi'))
   }
 
@@ -147,6 +147,13 @@ export function TelegramSettings() {
                 <span>
                   {tr('To\'lov qabul qilinganda')}
                   <small className="muted cell-block">{tr('Kassada, Payme yoki Click orqali — summa bilan')}</small>
+                </span>
+              </label>
+              <label className="check-field">
+                <input type="checkbox" checked={alerts.grade} onChange={(e) => setAlerts({ ...alerts, grade: e.target.checked })} />
+                <span>
+                  {tr('Baho qo\'yilganda')}
+                  <small className="muted cell-block">{tr('Imtihon bali — eng yuqori ball bilan (masalan, 7.5/9)')}</small>
                 </span>
               </label>
               <div className="toolbar">

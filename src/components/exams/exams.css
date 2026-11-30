@@ -87,3 +87,9 @@
   border-bottom: 0;
   color: var(--text-muted);
 }
+
+.grades-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

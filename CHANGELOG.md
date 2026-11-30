@@ -2,6 +2,26 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/) ruhida, versiyalar — [SemVer](https://semver.org/).
 
+## [1.3.1] — 2026-11-30 · ma'lumot sxemasi v13
+
+### Qo'shildi
+
+- **Baho qo'yilganda ota-onaga xabar** (Telegram bot): «Mock test 2» — 7.5/9 (guruh). Yangi yoki o'zgargan ball navbatga
+  tushadi; yuborishdan oldin ball hali o'shami — tekshiriladi. Sozlamalar → Telegram bot → "Baho qo'yilganda".
+  Migratsiya `20261130000003_grade_alerts.sql`.
+- **Baholar eksporti**: guruh kartasi → Baholar → CSV yoki Excel (o'quvchi × imtihon, o'rtacha foiz); jurnalga yoziladi.
+- **iPhone'ga o'rnatish yo'riqnomasi**: Safari'da profil menyusida "Ilovani o'rnatish" — Ulashish → Bosh ekranga qo'shish.
+- **Landing va Yordam**: imtihon va baholar, internetsiz ishlash va avtomatik zaxira; yangi savollar ("Internet uzilsa
+  nima bo'ladi?", "Ilovani telefonga qanday o'rnataman?", "Imtihon va baholarni qayerda yuritaman?").
+
+### Tuzatildi
+
+- **Bulut: imtihonlarda optimistik qulf.** Ikki xodim bir imtihonni bir vaqtda o'zgartirsa, keyingisi oldingisining
+  ustidan yozmaydi — serverdagi holat yuklanadi.
+- **Bosh sahifa: "Bugungi darslar" kartasi kech paydo bo'lib grafiklarni siljitardi** (telefonda CLS 0,25). Endi u
+  sahifa bilan birga chiziladi, CLS 0 bo'ldi.
+- Landing'da davomat holatlari eskicha edi ("kechikdi, sababli") — endi "keldi yoki kelmadi".
+
 ## [1.3.0] — 2026-11-30 · ma'lumot sxemasi v13
 
 ### Qo'shildi

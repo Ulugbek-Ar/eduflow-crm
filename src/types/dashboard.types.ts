@@ -82,4 +82,6 @@ export interface Settings {
   telegramBot: string
   botAbsenceAlerts: boolean
   botPaymentAlerts: boolean
+  // v1.3: baho qo'yilganda ota-onaga xabar
+  botGradeAlerts: boolean
 }

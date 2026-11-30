@@ -133,6 +133,8 @@ describe('Telegram bot (ota-onalar uchun)', () => {
     expect(notificationText({ kind: 'absence', payload: { date: '2026-11-08' } }, ctx, 'uz')).toBe('⚠️ Aziza bugun darsga kelmadi (IELTS — kechki).')
     expect(notificationText({ kind: 'absence', payload: { date: '2026-11-06' } }, ctx, 'ru')).toBe('⚠️ Aziza: пропуск урока 06.11.2026 (IELTS — kechki).')
     expect(notificationText({ kind: 'payment', payload: { amount: 650000, provider: 'payme' } }, ctx, 'uz')).toBe('✅ To\'lov qabul qilindi: 650 000 so\'m (Payme) — Aziza. Rahmat!')
+    // Baho qo'yildi
+    expect(notificationText({ kind: 'grade', payload: { title: 'Mock test 2', score: 7.5, max_score: 9 } }, ctx, 'uz')).toBe('📊 Aziza: «Mock test 2» — 7.5/9 (IELTS — kechki)')
     // To'lovdan keyingi qoldiq
     const pay = { kind: 'payment' as const, payload: { amount: 300000 } }
     expect(notificationText(pay, { ...ctx, balance: { debt: 350000, advance: 0 } }, 'uz')).toBe('✅ To\'lov qabul qilindi: 300 000 so\'m — Aziza. Rahmat!\nQolgan qarz: 350 000 so\'m')

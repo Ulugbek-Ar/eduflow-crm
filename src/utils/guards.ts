@@ -184,7 +184,8 @@ export function isSettings(value: unknown): value is Settings {
     (value.autoRemindLang === 'uz' || value.autoRemindLang === 'ru') &&
     typeof value.telegramBot === 'string' &&
     typeof value.botAbsenceAlerts === 'boolean' &&
-    typeof value.botPaymentAlerts === 'boolean'
+    typeof value.botPaymentAlerts === 'boolean' &&
+    typeof value.botGradeAlerts === 'boolean'
   )
 }
 
@@ -355,6 +356,7 @@ export function sanitizeSettings(value: unknown): Settings {
     telegramBot: typeof raw.telegramBot === 'string' && /^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(raw.telegramBot) ? raw.telegramBot : '',
     botAbsenceAlerts: raw.botAbsenceAlerts !== false,
     botPaymentAlerts: raw.botPaymentAlerts !== false,
+    botGradeAlerts: raw.botGradeAlerts !== false,
   }
 }
 

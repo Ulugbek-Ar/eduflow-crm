@@ -446,6 +446,20 @@ begin
   if not exists (select 1 from public.notification_outbox where payload ->> 'transaction_id' = 't10') then raise exception 'FAIL: to''langan bo''lgach navbatga tushmadi'; end if;
 end $$;
 
+-- v1.3: baho qo'yildi — faqat yangi yoki o'zgargan ball navbatga tushadi (imtihon nomi o'zgarsa — yo'q)
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1');
+update public.exams set scores = '{"c1": 9}' where id = 'ex1';
+update public.exams set title = 'Mock test 1 (yangi nom)' where id = 'ex1';
+reset role;
+do $$ begin
+  if (select count(*) from public.notification_outbox where kind = 'grade' and customer_id = 'c1' and payload ->> 'exam_id' = 'ex1') <> 1 then
+    raise exception 'FAIL: baho navbatga bir marta tushmadi';
+  end if;
+  if (select (payload ->> 'score')::numeric from public.notification_outbox where kind = 'grade' and payload ->> 'exam_id' = 'ex1') <> 9 then
+    raise exception 'FAIL: navbatdagi ball noto''g''ri';
+  end if;
+end $$;
+
 -- Filiallar — Pro tarifi imkoniyati: quyida markazga yana xodimlar qo'shiladi (sinov tarifidagi 3 xodim chegarasi
 -- profiles_staff_limit trigger'i bilan tekshiriladi — 7a bo'limi)
 update public.organizations set plan = 'pro' where id = current_setting('test.org_a')::uuid;

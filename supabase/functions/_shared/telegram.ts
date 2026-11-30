@@ -95,6 +95,7 @@ const TEXT = {
     absence: (name: string, group: string, date: string) => `⚠️ ${name} ${date} kuni darsga kelmadi (${group}).`,
     payment: (name: string, money: string, via: string) => `✅ To'lov qabul qilindi: ${money}${via} — ${name}. Rahmat!`,
     remaining: (money: string) => `Qolgan qarz: ${money}`,
+    grade: (name: string, title: string, score: string, group: string) => `📊 ${name}: «${title}» — ${score}${group ? ` (${group})` : ''}`,
     settled: 'Qarz yo\'q ✅',
     debtPart: (label: string, money: string, months: string) => `• ${label}: ${money}${months ? ` (${months})` : ''}`,
     currency: 'so\'m',
@@ -132,6 +133,7 @@ const TEXT = {
     absence: (name: string, group: string, date: string) => `⚠️ ${name}: пропуск урока ${date} (${group}).`,
     payment: (name: string, money: string, via: string) => `✅ Оплата получена: ${money}${via} — ${name}. Спасибо!`,
     remaining: (money: string) => `Остаток долга: ${money}`,
+    grade: (name: string, title: string, score: string, group: string) => `📊 ${name}: «${title}» — ${score}${group ? ` (${group})` : ''}`,
     settled: 'Долга нет ✅',
     debtPart: (label: string, money: string, months: string) => `• ${label}: ${money}${months ? ` (${months})` : ''}`,
     currency: 'сум',
@@ -217,7 +219,7 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 
 // Navbatdagi xabar (cron): dars qoldirildi yoki to'lov qabul qilindi
 export function notificationText(
-  item: { kind: 'absence' | 'payment'; payload: Record<string, unknown> },
+  item: { kind: 'absence' | 'payment' | 'grade'; payload: Record<string, unknown> },
   ctx: { name: string; groupName: string; currency: string; today: string; balance?: Balance | null },
   lang: Lang,
 ): string {
@@ -225,6 +227,11 @@ export function notificationText(
   if (item.kind === 'absence') {
     const date = typeof item.payload.date === 'string' ? item.payload.date.slice(0, 10) : ''
     return date === ctx.today || !date ? t.absenceToday(ctx.name, ctx.groupName) : t.absence(ctx.name, ctx.groupName, displayDate(date))
+  }
+  if (item.kind === 'grade') {
+    const score = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
+    const title = typeof item.payload.title === 'string' ? item.payload.title : ''
+    return t.grade(ctx.name, title, `${score(Number(item.payload.score) || 0)}/${score(Number(item.payload.max_score) || 0)}`, ctx.groupName)
   }
   const provider = item.payload.provider === 'payme' ? ' (Payme)' : item.payload.provider === 'click' ? ' (Click)' : ''
   const text = t.payment(ctx.name, money(Number(item.payload.amount) || 0, ctx.currency, lang), provider)

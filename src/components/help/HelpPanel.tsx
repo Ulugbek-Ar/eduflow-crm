@@ -47,7 +47,15 @@ const FAQ: Array<{ q: string; a: string }> = [
   },
   {
     q: tr('Ma\'lumotlar qayerda saqlanadi? Yo\'qolib qolmaydimi?'),
-    a: tr('Lokal rejimda — shu kompyuter brauzerida. Brauzer tozalansa yo\'qoladi, shuning uchun haftada bir marta Sozlamalar → Ma\'lumotlar → "JSON zaxira" oling. Bulutli rejimda (Supabase) ma\'lumot serverda saqlanadi va istalgan qurilmadan kirish mumkin.'),
+    a: tr('Lokal rejimda — shu kompyuter brauzerida. Brauzer tozalansa yo\'qoladi, shuning uchun haftada bir marta Sozlamalar → Ma\'lumotlar → "JSON zaxira" oling. Bulutli rejimda (Supabase) ma\'lumot serverda saqlanadi va istalgan qurilmadan kirish mumkin; har kecha avtomatik zaxira olinadi — Sozlamalar → Ma\'lumotlar\'dan yuklab olasiz.'),
+  },
+  {
+    q: tr('Imtihon va baholarni qayerda yuritaman?'),
+    a: tr('Guruhlar → guruhni oching → "Baholar". "Imtihon qo\'shish": nomi, sanasi va eng yuqori ball (masalan, 100 yoki IELTS uchun 9). Katakka ball yozing — Enter yoki boshqa katakka o\'tganda saqlanadi, bo\'sh qoldirsangiz baho o\'chadi. O\'qituvchi faqat o\'z guruhlariga baho qo\'yadi. Ro\'yxatni CSV yoki Excel\'ga yuklab olish mumkin.'),
+  },
+  {
+    q: tr('Ilovani telefonga qanday o\'rnataman?'),
+    a: tr('Android va kompyuterda: profil menyusi → "Ilovani o\'rnatish" (yoki brauzer manzil satridagi o\'rnatish belgisi). iPhone va iPad: Safari\'da oching → "Ulashish" tugmasi → "Bosh ekranga qo\'shish". O\'rnatilgan ilova internetsiz ham ochiladi.'),
   },
   {
     q: tr('Hisobotni Excel\'da qanday olaman?'),

@@ -487,7 +487,8 @@ var DEFAULT_SETTINGS = {
 	autoRemindLang: "uz",
 	telegramBot: "",
 	botAbsenceAlerts: true,
-	botPaymentAlerts: true
+	botPaymentAlerts: true,
+	botGradeAlerts: true
 };
 COURSES[0], COURSES[1], COURSES[2], COURSES[3], COURSES[4], COURSES[5];
 // src/utils/guards.ts
@@ -549,7 +550,8 @@ function sanitizeSettings(value) {
 		autoRemindLang: raw.autoRemindLang === "ru" ? "ru" : "uz",
 		telegramBot: typeof raw.telegramBot === "string" && /^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(raw.telegramBot) ? raw.telegramBot : "",
 		botAbsenceAlerts: raw.botAbsenceAlerts !== false,
-		botPaymentAlerts: raw.botPaymentAlerts !== false
+		botPaymentAlerts: raw.botPaymentAlerts !== false,
+		botGradeAlerts: raw.botGradeAlerts !== false
 	};
 }
 // src/utils/phone.ts
