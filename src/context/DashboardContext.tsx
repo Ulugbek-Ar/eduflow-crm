@@ -178,6 +178,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
   const [enrollments, setEnrollments] = useState(initial.data.enrollments)
   const [attendance, setAttendance] = useState(initial.data.attendance)
   const [lessonExceptions, setLessonExceptions] = useState(initial.data.lessonExceptions)
+  const [exams, setExams] = useState(initial.data.exams)
   const [branches, setBranches] = useState(initial.data.branches)
   const [branchFilter, setBranchFilter] = usePersistentState(BRANCH_FILTER_KEY, '', isString)
   const [isDemo, setIsDemo] = useState(() => !cloud && isDemoMode())
@@ -312,6 +313,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     enrollments: setEnrollments,
     attendance: setAttendance,
     lessonExceptions: setLessonExceptions,
+    exams: setExams,
     settings: setSettings,
   }
 
@@ -429,6 +431,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     () => (cloud ? pushCloud('lessonExceptions', lessonExceptions) : onSaved(STORAGE_KEYS.lessonExceptions, setItem(STORAGE_KEYS.lessonExceptions, lessonExceptions))),
     [lessonExceptions, cloud],
   )
+  useEffect(() => (cloud ? pushCloud('exams', exams) : onSaved(STORAGE_KEYS.exams, setItem(STORAGE_KEYS.exams, exams))), [exams, cloud])
   useEffect(() => {
     if (!cloud) onSaved(TRASH_KEY, saveTrash(trash))
   }, [trash, cloud])
@@ -492,6 +495,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
       if (is(STORAGE_KEYS.enrollments)) setEnrollments(data.enrollments)
       if (is(STORAGE_KEYS.attendance)) setAttendance(data.attendance)
       if (is(STORAGE_KEYS.lessonExceptions)) setLessonExceptions(data.lessonExceptions)
+      if (is(STORAGE_KEYS.exams)) setExams(data.exams)
       if (is(STORAGE_KEYS.branches)) setBranches(data.branches)
     }
     window.addEventListener('storage', onStorage)
@@ -631,6 +635,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     enrollments,
     attendance,
     lessonExceptions,
+    exams,
     settings,
     setCustomers,
     setTeachers,
@@ -638,6 +643,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     setEnrollments,
     setAttendance,
     setLessonExceptions,
+    setExams,
     role,
     ownTeacherId: ownTeacher?.id,
     defaultBranch,
@@ -660,6 +666,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     setEnrollments(data.enrollments)
     setAttendance(data.attendance)
     setLessonExceptions(data.lessonExceptions)
+    setExams(data.exams)
     setBranches(data.branches)
     setSearch('')
     setCustomerFilters(EMPTY_CUSTOMER_FILTERS)
@@ -676,6 +683,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     enrollments: visibleEnrollments,
     attendance: groupScoped ? attendance.filter((r) => visibleGroupIds.has(r.groupId)) : attendance,
     lessonExceptions: groupScoped ? lessonExceptions.filter((e) => visibleGroupIds.has(e.groupId)) : lessonExceptions,
+    exams: groupScoped ? exams.filter((e) => visibleGroupIds.has(e.groupId)) : exams,
     ownTeacher,
     branches: restrictedBranch ? branches.filter((b) => b.id === restrictedBranch) : branches,
     branchFilter: branchScope,
@@ -751,7 +759,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     ...edu,
     getGroup: (id) => (id ? groups.find((g) => g.id === id) : undefined),
     getTeacher: (id) => (id ? teachers.find((t) => t.id === id) : undefined),
-    exportData: () => ({ customers, transactions, courses, settings, teachers, groups, enrollments, attendance, lessonExceptions, branches }),
+    exportData: () => ({ customers, transactions, courses, settings, teachers, groups, enrollments, attendance, lessonExceptions, branches, exams }),
     debtContext: { groups: visibleGroups, enrollments: visibleEnrollments, settings: { prorateFirstMonth: settings.prorateFirstMonth, paymentDueDay: settings.paymentDueDay } },
     logReminders: (customerIds, channel) => {
       for (const id of customerIds) audit('reminder.sent', `${getCustomer(id)?.name ?? id} · ${channel}`, id)
@@ -1004,6 +1012,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
       setEnrollments(empty.enrollments)
       setAttendance(empty.attendance)
       setLessonExceptions(empty.lessonExceptions)
+      setExams(empty.exams)
       setBranches(empty.branches)
       setBranchFilter('')
       setSearch('')
@@ -1027,6 +1036,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
       setEnrollments([])
       setAttendance([])
       setLessonExceptions([])
+      setExams([])
       setSearch('')
       setCustomerFilters(EMPTY_CUSTOMER_FILTERS)
       setTransactionFilters(EMPTY_TRANSACTION_FILTERS)

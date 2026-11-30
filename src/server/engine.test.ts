@@ -81,6 +81,13 @@ describe('server hisobi (engine)', () => {
     expect(r.debtParts?.length).toBeGreaterThan(0)
     expect(r.debtParts?.reduce((sum, p) => sum + p.debt, 0)).toBe(r.debt)
     for (const p of r.debtParts ?? []) expect(p.months.length).toBeGreaterThan(0)
+    // v13: baholar (imtihon qatorlari bo'lsa) — yangisi birinchi
+    const exams = [
+      { id: 'x1', group_id: demo.groups[0].id, title: 'Test 1', date: '2026-10-01', max_score: 100, scores: { [debtor.customerId]: 70 }, created_at: '2026-10-01T00:00:00Z' },
+      { id: 'x2', group_id: demo.groups[0].id, title: 'Test 2', date: '2026-11-01', max_score: 100, scores: { [debtor.customerId]: 85 }, created_at: '2026-11-01T00:00:00Z' },
+    ]
+    const [withGrades] = customerReports({ ...rows, exams }, [debtor.customerId], { now, lang: 'uz' })
+    expect(withGrades.grades?.map((g) => [g.title, g.score])).toEqual([['Test 2', 85], ['Test 1', 70]])
   })
 })
 

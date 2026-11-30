@@ -197,6 +197,34 @@ do $$ begin
 end $$;
 reset role;
 
+-- v13: imtihonlar — o'qituvchi faqat o'z guruhida; ball 0 … max oralig'ida; boshqa o'qituvchi ko'rmaydi
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1');
+do $$ begin
+  insert into public.exams (organization_id, id, group_id, title, date, max_score, scores)
+  values (public.current_org_id(), 'ex1', 'g1', 'Mock test 1', current_date, 9, '{"c1": 7.5}');
+  begin
+    insert into public.exams (organization_id, id, group_id, title, date, max_score) values (public.current_org_id(), 'ex2', 'g2', 'Soxta', current_date, 100);
+    raise exception 'FAIL: o''qituvchi A boshqa guruhga imtihon qo''shdi';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.exams set scores = '{"c1": 12}' where id = 'ex1';
+    raise exception 'FAIL: maksimumdan katta ball saqlandi';
+  exception when check_violation then null; end;
+  update public.exams set scores = '{"c1": 8}' where id = 'ex1';
+  if (select (scores->>'c1')::numeric from public.exams where id = 'ex1') <> 8 then raise exception 'FAIL: ball yangilanmadi'; end if;
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e2');
+do $$ begin
+  if (select count(*) from public.exams) <> 0 then raise exception 'FAIL: o''qituvchi B A ning imtihonini ko''rdi'; end if;
+  update public.exams set scores = '{}' where id = 'ex1';
+  delete from public.exams where id = 'ex1';
+end $$;
+reset role;
+do $$ begin
+  if (select scores from public.exams where id = 'ex1') <> '{"c1": 8}'::jsonb then raise exception 'FAIL: o''qituvchi B A ning imtihonini o''zgartirdi'; end if;
+end $$;
+
 -- O'qituvchi B: A ning guruhi va davomatini ko'rmaydi
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000e2');
 do $$ begin
@@ -769,6 +797,7 @@ begin
   if (select count(*) from public.list_backups()) <> 1 then raise exception 'FAIL: boshqa markaz zaxirasi ro''yxatda'; end if;
   v_data := public.backup_data(v_id);
   if jsonb_array_length(v_data->'customers') = 0 then raise exception 'FAIL: zaxirada mijozlar yo''q'; end if;
+  if jsonb_array_length(v_data->'exams') = 0 then raise exception 'FAIL: zaxirada imtihonlar yo''q'; end if;
   if exists (select 1 from jsonb_array_elements(v_data->'customers') c where (c->>'organization_id')::uuid <> public.current_org_id()) then
     raise exception 'FAIL: zaxirada boshqa markaz mijozi';
   end if;

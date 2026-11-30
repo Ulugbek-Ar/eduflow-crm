@@ -49,6 +49,7 @@ const PHRASES: ReadonlyArray<readonly [string, string]> = [
   ['Sayt va Google reklama', 'Сайт и реклама в Google'],
   ['Proyektor va o\'quv jihozlari', 'Проектор и учебное оборудование'],
   ['Maosh:', 'Зарплата:'],
+  ['Oylik nazorat', 'Ежемесячный контроль'],
   ['O\'qituvchi kasal', 'Преподаватель болеет'],
   ['Bayram:', 'Праздник:'],
   ['Yangi yil', 'Новый год'],
@@ -98,5 +99,6 @@ export function russianDemo(data: StoredData): StoredData {
     groups: data.groups.map((g) => ({ ...g, name: t(g.name), room: t(g.room) })),
     lessonExceptions: data.lessonExceptions.map((e) => ({ ...e, reason: t(e.reason) })),
     branches: data.branches.map((b) => ({ ...b, name: t(b.name), address: t(b.address) })),
+    exams: data.exams.map((e) => ({ ...e, title: t(e.title) })),
   }
 }

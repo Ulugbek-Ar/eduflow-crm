@@ -64,6 +64,9 @@ export type AuditAction =
   | 'attendance.mark'
   | 'lesson.cancel'
   | 'lesson.restore'
+  | 'exam.save'
+  | 'exam.delete'
+  | 'grade.set'
   | 'payroll.pay'
   | 'reminder.sent'
   | 'import.run'
@@ -139,6 +142,9 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'attendance.mark': tr('Davomat belgilandi'),
   'lesson.cancel': tr('Dars bekor qilindi'),
   'lesson.restore': tr('Bekor qilingan dars qaytarildi'),
+  'exam.save': tr('Imtihon saqlandi'),
+  'exam.delete': tr('Imtihon o\'chirildi'),
+  'grade.set': tr('Baho qo\'yildi'),
   'payroll.pay': tr('Maosh to\'landi'),
   'reminder.sent': tr('To\'lov eslatmasi yuborildi'),
   'import.run': tr('Mijozlar import qilindi'),

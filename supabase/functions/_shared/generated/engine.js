@@ -105,6 +105,23 @@ function rowToAttendance(r) {
 	if (opt(r.marked_by)) a.markedBy = String(r.marked_by);
 	return a;
 }
+function rowToExam(r) {
+	const scores = {};
+	if (typeof r.scores === "object" && r.scores !== null) {
+		for (const [id, value] of Object.entries(r.scores)) if (typeof value === "number" && Number.isFinite(value)) scores[id] = value;
+	}
+	const e = {
+		id: String(r.id),
+		groupId: String(r.group_id),
+		title: String(r.title ?? ""),
+		date: day(r.date),
+		maxScore: Number(r.max_score) || 100,
+		scores,
+		createdAt: String(r.created_at ?? (/* @__PURE__ */ new Date()).toISOString())
+	};
+	if (opt(r.updated_at)) e.updatedAt = String(r.updated_at);
+	return e;
+}
 var isLiveTransactionRow = (r) => r.is_test !== true;
 // src/server/i18n-stub.ts
 function tr(text, params) {
@@ -683,6 +700,7 @@ function customerReports(rows, customerIds, options) {
 	const groups = alive(rows.groups).map(rowToGroup);
 	const enrollments = alive(rows.enrollments).map(rowToEnrollment);
 	const attendance = (rows.attendance ?? []).map(rowToAttendance);
+	const exams = (rows.exams ?? []).map(rowToExam);
 	const today = dayString(options.now);
 	const from = addDays(today, -30);
 	const ctx = {
@@ -717,6 +735,13 @@ function customerReports(rows, customerIds, options) {
 			link: amount > 0 ? paymentLink(settings, customer.phone, amount, options.lang, customer.id) : null,
 			currency: settings.currency,
 			debtParts: amount > 0 ? debtParts(debt?.ledgers ?? [], options.lang) : [],
+			grades: exams.filter((e) => id in e.scores).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((e) => ({
+				title: e.title,
+				date: e.date,
+				score: e.scores[id],
+				maxScore: e.maxScore,
+				group: groupName(e.groupId)
+			})),
 			groups: own.flatMap((e) => {
 				const g = groups.find((x) => x.id === e.groupId);
 				return g ? [{

@@ -42,7 +42,7 @@ describe('filiallar: ma\'lumot qatlami (v12)', () => {
   it('zaxira: v12 da filiallar bilan; eski (v11) zaxirada filiallar bo\'sh', () => {
     const backup = createBackup({ ...normalizeData({ customers: [], transactions: [], settings: {}, courses: [] }).data, branches: [branch] })
     expect(backup.version).toBe(SCHEMA_VERSION)
-    expect(SCHEMA_VERSION).toBe(12)
+    expect(SCHEMA_VERSION).toBe(13)
     const restored = parseBackup(JSON.stringify(backup))
     expect(restored.ok && restored.data.branches).toEqual([branch])
     const old = parseBackup(JSON.stringify({ ...backup, version: 11, branches: undefined }))

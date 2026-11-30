@@ -7,6 +7,7 @@ import type { Enrollment, EnrollmentStatus, Group, GroupStatus, Weekday } from '
 import type { PayRule, Teacher, TeacherStatus } from '../types/teacher.types'
 import type { AttendanceRecord, AttendanceStatus, LessonException } from '../types/attendance.types'
 import type { Branch, BranchStatus } from '../types/branch.types'
+import type { Exam } from '../types/exam.types'
 
 // Record<T, true> ko'rinishi: yangi qiymat qo'shilsa TypeScript bu yerni ham yangilashni talab qiladi
 const STATUSES: Record<CustomerStatus, true> = { new: true, contacted: true, thinking: true, paid: true, cancelled: true }
@@ -290,6 +291,26 @@ export function isAttendanceRecord(value: unknown): value is AttendanceRecord {
     isOptionalString(value.note) &&
     isOptionalString(value.markedBy) &&
     isIsoDate(value.updatedAt)
+  )
+}
+
+// v13: imtihon — ballar 0 … maxScore oralig'idagi sonlar
+export function isExam(value: unknown): value is Exam {
+  if (!isRecord(value)) return false
+  const max = value.maxScore
+  if (typeof max !== 'number' || !Number.isFinite(max) || max <= 0 || max > 1000) return false
+  if (!isRecord(value.scores)) return false
+  for (const score of Object.values(value.scores)) {
+    if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > max) return false
+  }
+  return (
+    isText(value.id) &&
+    isText(value.groupId) &&
+    typeof value.title === 'string' &&
+    value.title.trim().length > 0 &&
+    isDay(value.date) &&
+    isIsoDate(value.createdAt) &&
+    (value.updatedAt === undefined || isIsoDate(value.updatedAt))
   )
 }
 

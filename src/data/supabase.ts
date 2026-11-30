@@ -27,6 +27,8 @@ import {
   rowToCustomer,
   rowToEnrollment,
   rowToException,
+  rowToExam,
+  examToRow,
   rowToGroup,
   rowToTeacher,
   rowToTransaction,
@@ -301,7 +303,7 @@ export async function loadSnapshot(org: CloudOrg, role: Role = 'admin'): Promise
   const sb = getClient()
   const seesTeachers = role === 'admin' || role === 'cashier' || role === 'viewer' || role === 'teacher'
   const table = (name: string, order = 'id') => fetchAll((from, to) => sb.from(name).select('*', { count: 'exact' }).order(order).range(from, to))
-  const [customers, transactions, courses, teachers, groups, enrollments, attendance, exceptions, branches] = await Promise.all([
+  const [customers, transactions, courses, teachers, groups, enrollments, attendance, exceptions, exams, branches] = await Promise.all([
     role === 'teacher' ? fetchAll((from, to) => sb.rpc('teacher_roster').order('id').range(from, to)) : table('customers'),
     table('transactions'),
     table('courses'),
@@ -310,6 +312,8 @@ export async function loadSnapshot(org: CloudOrg, role: Role = 'admin'): Promise
     table('enrollments'),
     table('attendance'),
     table('lesson_exceptions'),
+    // Imtihonlar migratsiyasi qo'llanmagan bazada jadval yo'q — baholarsiz ishlayveradi
+    table('exams'),
     // Filiallar migratsiyasi qo'llanmagan bazada jadval yo'q — filialsiz ishlayveradi (xato pastda e'tiborsiz qoldiriladi)
     table('branches', 'created_at'),
   ])
@@ -336,6 +340,7 @@ export async function loadSnapshot(org: CloudOrg, role: Role = 'admin'): Promise
       enrollments: active(enrollments.data).map(rowToEnrollment),
       attendance: ((attendance.data ?? []) as Row[]).map(rowToAttendance),
       lessonExceptions: ((exceptions.data ?? []) as Row[]).map(rowToException),
+      exams: exams.error ? [] : ((exams.data ?? []) as Row[]).map(rowToExam),
       branches: branches.error ? [] : ((branches.data ?? []) as Row[]).map(rowToBranch),
     },
     trash,
@@ -371,6 +376,7 @@ export function backupToData(payload: unknown): StoredData {
     enrollments: active('enrollments').map(rowToEnrollment),
     attendance: rows('attendance').map(rowToAttendance),
     lessonExceptions: rows('lesson_exceptions').map(rowToException),
+    exams: rows('exams').map(rowToExam),
     branches: rows('branches').map(rowToBranch),
   }
 }
@@ -408,6 +414,7 @@ const REALTIME_TABLES: ReadonlyArray<readonly [table: string, key: ListKey, map:
   ['enrollments', 'enrollments', rowToEnrollment, true],
   ['attendance', 'attendance', rowToAttendance, false],
   ['lesson_exceptions', 'lessonExceptions', rowToException, false],
+  ['exams', 'exams', rowToExam, false],
   ['branches', 'branches', rowToBranch, false],
 ]
 
@@ -537,7 +544,7 @@ export class CloudSync {
   }
 
   // Savatchasiz jadvallar (davomat, bekor qilingan darslar): o'zgargani — upsert (noyob kalit bo'yicha), olib tashlangani — o'chiriladi
-  private async plain<T extends { id: string }>(table: 'attendance' | 'lesson_exceptions' | 'branches', changes: Changes<T>, toRow: (item: T, org: string) => Row, conflict: string) {
+  private async plain<T extends { id: string }>(table: 'attendance' | 'lesson_exceptions' | 'branches' | 'exams', changes: Changes<T>, toRow: (item: T, org: string) => Row, conflict: string) {
     const sb = getClient()
     for (const part of chunks(changes.upserts, UPSERT_CHUNK)) {
       const { error } = await sb.from(table).upsert(part.map((item) => toRow(item, this.org)), { onConflict: conflict })
@@ -583,6 +590,9 @@ export class CloudSync {
       // Filial savatchaga tushmaydi: arxivlanadi yoki (ishlatilmagan bo'lsa) o'chiriladi
       case 'branches':
         return this.plain('branches', diffById(prev as StoredData['branches'], next as StoredData['branches']), branchToRow, 'organization_id,id')
+      // Imtihon (ballari bilan) — bitta qator; o'chirilsa butunlay
+      case 'exams':
+        return this.plain('exams', diffById(prev as StoredData['exams'], next as StoredData['exams']), examToRow, 'organization_id,id')
       default:
         return this.plain(
           'lesson_exceptions',
@@ -642,6 +652,14 @@ export async function listAudit(): Promise<AuditEntry[]> {
 export async function importBackup(data: StoredData): Promise<{ customers: number; transactions: number; courses: number; groups?: number; enrollments?: number }> {
   const { data: result, error } = await getClient().rpc('import_backup', { p_data: data })
   fail(error)
+  // v13: imtihonlar import_backup'dan keyin (guruhlar allaqachon serverda)
+  const org = (await loadOwnProfile())?.organizationId
+  if (org && data.exams.length) {
+    for (const part of chunks(data.exams, UPSERT_CHUNK)) {
+      const { error: examError } = await getClient().from('exams').upsert(part.map((e) => examToRow(e, org)), { onConflict: 'organization_id,id' })
+      fail(examError)
+    }
+  }
   return result as { customers: number; transactions: number; courses: number; groups?: number; enrollments?: number }
 }
 

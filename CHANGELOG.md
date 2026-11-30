@@ -2,6 +2,38 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/) ruhida, versiyalar — [SemVer](https://semver.org/).
 
+## [1.3.0] — 2026-11-30 · ma'lumot sxemasi v13
+
+### Qo'shildi
+
+- **Imtihonlar va baholar.** Guruh kartasida "Baholar" bo'limi bor:
+  - imtihon qo'shish (nomi, sanasi, eng yuqori balli, masalan IELTS uchun 9);
+  - har o'quvchiga ball qo'yish (vergul ham bo'ladi, bo'sh qoldirilsa baho olib tashlanadi);
+  - o'quvchi va guruh o'rtachasi foizda.
+  O'qituvchi faqat o'z guruhida baho qo'yadi; serverda ham shu RLS qoidasi, ball esa 0 … maksimum oralig'ida tekshiriladi.
+  O'quvchi kartasida guruh bo'yicha o'rtacha baho ko'rinadi. Ota-onalar botida "📊 Baholar" tugmasi (`/baholar`)
+  oxirgi 5 ta bahoni ko'rsatadi. Demo markazda namunaviy imtihonlar bor. Ma'lumot sxemasi v13 (`apex:exams`);
+  v12 zaxiralari ochiladi (imtihonlarsiz).
+- **Realtime.** Bulutda boshqa xodim kiritgan o'zgarish darhol ko'rinadi (avval 1,5 daqiqada). Yuborilmagan o'z
+  o'zgarishingiz ustidan yozilmaydi.
+- **Kunlik avtomatik zaxira.** Server har kecha nusxa oladi (7 kun saqlanadi, ma'lumot o'zgarmagan kuni yozilmaydi).
+  Administrator uni Sozlamalar → Ma'lumotlar'da JSON zaxira sifatida yuklab oladi.
+- **PWA.** Ilovani telefon yoki kompyuterga o'rnatish mumkin ("Ilovani o'rnatish"). Ilova kodi keshlanadi va
+  internetsiz ham ochiladi. Yangi versiya chiqsa — "Yangilash" tasmasi.
+- **Chiqishda ogohlantirish.** Serverga yetmagan o'zgarishlar bo'lsa, chiqishdan oldin so'raladi. Chiqqach
+  brauzerdagi nusxa o'chiriladi (umumiy kompyuterda qolmaydi).
+- **Rus tilida demo markaz.** Kurslar, guruhlar, xonalar, filiallar va izohlar ruscha.
+- **Lokal rejim sig'imi.** To'lovlar ham ixcham saqlanadi (~3 barobar kam joy): bir yillik tarixli ~350 o'quvchi
+  sig'adi (1.2.5 da ~250, undan oldin ~100).
+
+### Server (`supabase db push`)
+
+- `20261130000000_realtime.sql`: jadvallar `supabase_realtime` publikatsiyasida.
+- `20261130000001_daily_backups.sql`: `org_backups`, `create_daily_backups()` (pg_cron), `list_backups()`,
+  `backup_data()`.
+- `20261130000002_exams.sql`: `exams` jadvali va RLS.
+- Edge Function'larni qayta joylash kerak: `telegram`, `cron`.
+
 ## [1.2.5] — 2026-11-29 · ma'lumot sxemasi v12
 
 ### Qo'shildi

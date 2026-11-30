@@ -1,7 +1,7 @@
 // Server (Edge Function'lar) uchun hisob: ilova bilan aynan bir xil qarz qoidalari (src/utils/debts.ts) va eslatma matni.
 // `npm run build:engine` -> supabase/functions/_shared/generated/engine.js (Deno shu yig'mani import qiladi).
 // Faqat sof funksiyalar: brauzer API'lari, React va tarjima lug'ati yig'maga kirmaydi (vite.engine.config.ts)
-import { rowToAttendance, rowToCourse, rowToCustomer, rowToEnrollment, rowToGroup, rowToTransaction } from '../data/mappers'
+import { rowToAttendance, rowToCourse, rowToCustomer, rowToEnrollment, rowToExam, rowToGroup, rowToTransaction } from '../data/mappers'
 import { isLiveTransactionRow } from '../data/mappers'
 import type { Row } from '../data/mappers'
 import { attendanceRate, recordsFor, simpleStatus } from '../utils/attendance'
@@ -21,6 +21,8 @@ export interface OrgRows {
   enrollments: Row[]
   // Telegram bot hisobotida (oxirgi 30 kun davomati) kerak
   attendance?: Row[]
+  // v13: imtihonlar (bot — oxirgi baholar)
+  exams?: Row[]
 }
 
 export interface CustomerReport {
@@ -36,6 +38,8 @@ export interface CustomerReport {
   // ota-ona qaysi guruh uchun qancha qarzligini ko'radi
   debtParts?: Array<{ label: string; debt: number; months: string[] }>
   groups: Array<{ name: string; days: string[]; startTime: string; endTime: string; room: string }>
+  // v13: oxirgi 5 ta baho (yangisi birinchi)
+  grades?: Array<{ title: string; date: string; score: number; maxScore: number; group: string }>
   // Davomat faqat ikki holatda (ilova bilan bir xil): eski "kechikdi" — keldi, "sababli" — kelmadi
   attendance: { present: number; absent: number; rate: number | null; recent: Array<{ date: string; status: 'present' | 'absent'; group: string }> }
 }
@@ -124,6 +128,7 @@ export function customerReports(rows: OrgRows, customerIds: readonly string[], o
   const groups = alive(rows.groups).map(rowToGroup)
   const enrollments = alive(rows.enrollments).map(rowToEnrollment)
   const attendance = (rows.attendance ?? []).map(rowToAttendance)
+  const exams = (rows.exams ?? []).map(rowToExam)
   const today = dayString(options.now)
   const from = addDays(today, -30)
   const ctx = { groups, enrollments, settings: { prorateFirstMonth: settings.prorateFirstMonth, paymentDueDay: settings.paymentDueDay } }
@@ -145,6 +150,11 @@ export function customerReports(rows: OrgRows, customerIds: readonly string[], o
         link: amount > 0 ? paymentLink(settings, customer.phone, amount, options.lang, customer.id) : null,
         currency: settings.currency,
         debtParts: amount > 0 ? debtParts(debt?.ledgers ?? [], options.lang) : [],
+        grades: exams
+          .filter((e) => id in e.scores)
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .slice(0, 5)
+          .map((e) => ({ title: e.title, date: e.date, score: e.scores[id], maxScore: e.maxScore, group: groupName(e.groupId) })),
         groups: own.flatMap((e) => {
           const g = groups.find((x) => x.id === e.groupId)
           return g ? [{ name: g.name, days: g.days, startTime: g.startTime, endTime: g.endTime, room: g.room }] : []

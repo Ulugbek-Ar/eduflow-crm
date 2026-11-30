@@ -6,6 +6,7 @@ import type { StoredData } from '../services/storage.service'
 import type { TrashEntry, TrashKind } from '../services/trash.service'
 import type { Transaction, TransactionFilters, TransactionInput, TransactionSortKey } from '../types/finance.types'
 import type { AttendanceRecord, LessonException } from '../types/attendance.types'
+import type { Exam } from '../types/exam.types'
 import type { Enrollment, Group } from '../types/group.types'
 import type { Teacher } from '../types/teacher.types'
 import type { Branch, BranchInput } from '../types/branch.types'
@@ -25,6 +26,8 @@ export interface DashboardContextValue extends EduActions {
   enrollments: Enrollment[]
   attendance: AttendanceRecord[]
   lessonExceptions: LessonException[]
+  // v13: imtihonlar (o'qituvchiga — faqat o'z guruhlariniki)
+  exams: Exam[]
   // O'qituvchi sifatida kirgan bo'lsa — uning yozuvi
   ownTeacher: Teacher | undefined
   // v12: filiallar (filialga cheklangan xodimga — faqat o'zi). Yuqoridagi ro'yxatlar tanlangan filial bo'yicha

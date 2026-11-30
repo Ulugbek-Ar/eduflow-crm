@@ -138,6 +138,16 @@
 
 .detail-tabs {
   margin: 4px 0 12px;
+  /* Telefonda 4 ta bo'lim sig'masa — tasma o'zi suriladi (butun oyna yon tomonga surilmasin) */
+  display: flex;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.detail-tabs button {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .enrollment-list {

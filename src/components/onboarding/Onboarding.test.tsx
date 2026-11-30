@@ -77,6 +77,7 @@ describe('Sozlash ustasi', () => {
       attendance: [],
       lessonExceptions: [],
       branches: [],
+      exams: [],
       customers: [makeCustomer({ name: 'Zaxiradagi Mijoz' })],
       transactions: [makeTransaction()],
       courses: [],
