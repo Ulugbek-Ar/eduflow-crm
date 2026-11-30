@@ -34,9 +34,9 @@ import {
 } from '../services/storage.service'
 import { estimateStorageUsage } from '../services/storage.service'
 import type { ListKey, SaveResult, StoredData } from '../services/storage.service'
-import type { CloudSnapshot, CloudSync } from '../data/supabase'
+import type { CloudSnapshot, CloudSync, RemoteChange } from '../data/supabase'
 import { SyncConflictError } from '../data/syncConflict'
-import { buildOutbox, loadOutbox, rebaseOutbox, saveOutbox } from '../data/cloudOutbox'
+import { buildOutbox, loadOutbox, outboxSize, rebaseOutbox, saveOutbox } from '../data/cloudOutbox'
 import type { Settings } from '../types/dashboard.types'
 import type { Customer, CustomerFilters, CustomerInput, CustomerSortKey } from '../types/customer.types'
 import type { DateRange, ModalState, ModalType, Section, SortState } from '../types/dashboard.types'
@@ -114,6 +114,8 @@ export interface CloudBinding {
   reload?: () => Promise<CloudSnapshot>
   // Yuborilmagan o'zgarishlar shu kalit bilan brauzerga yoziladi (markaz + xodim bo'yicha)
   outboxKey?: string
+  // Realtime: boshqa xodimlar o'zgarishlari darhol (qaytaradi — obunani bekor qilish)
+  subscribe?: (onChange: (change: RemoteChange) => void) => () => void
 }
 
 // Lokal rejim: shu foizdan oshsa ochilganda ogohlantiriladi (Sozlamalar → Ma'lumotlar dagi chegara bilan bir xil)
@@ -300,6 +302,19 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     }
   })
 
+  const setters: { [K in ListKey | 'settings']: (value: never) => void } = {
+    branches: setBranches,
+    customers: setCustomers,
+    transactions: setTransactions,
+    courses: setCourses,
+    teachers: setTeachers,
+    groups: setGroups,
+    enrollments: setEnrollments,
+    attendance: setAttendance,
+    lessonExceptions: setLessonExceptions,
+    settings: setSettings,
+  }
+
   // Serverdagi yangi holatni olish: faqat yuborilmagan o'zgarishi YO'Q ro'yxatlar almashtiriladi
   const refreshCloud = useEffectEvent(() => {
     const reload = cloud?.reload
@@ -307,18 +322,6 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     queue.current = queue.current.then(async () => {
       try {
         const snapshot = await reload()
-        const setters: { [K in ListKey | 'settings']: (value: never) => void } = {
-          branches: setBranches,
-          customers: setCustomers,
-          transactions: setTransactions,
-          courses: setCourses,
-          teachers: setTeachers,
-          groups: setGroups,
-          enrollments: setEnrollments,
-          attendance: setAttendance,
-          lessonExceptions: setLessonExceptions,
-          settings: setSettings,
-        }
         let clean = true
         for (const key of [...LIST_KEYS, 'settings'] as const) {
           if (latest.current[key] !== synced.current[key]) {
@@ -344,6 +347,48 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
   useEffect(() => {
     if (conflicts > 0) refreshCloud()
   }, [conflicts])
+
+  // Realtime: boshqa xodim o'zgartirgan yozuv darhol ro'yxatga qo'yiladi. Shu ro'yxatda yuborilmagan o'zgarish bo'lsa
+  // yoki o'chirish (savatcha ham yangilansin) — bir oz kutib to'liq yangilash (refreshCloud: konflikt qoidalari bilan)
+  const refreshTimer = useRef<number | undefined>(undefined)
+  const scheduleRefresh = useEffectEvent(() => {
+    window.clearTimeout(refreshTimer.current)
+    refreshTimer.current = window.setTimeout(() => refreshCloud(), 1500)
+  })
+  const applyRemote = useEffectEvent((change: RemoteChange) => {
+    if ('refresh' in change) {
+      scheduleRefresh()
+      return
+    }
+    const { key } = change
+    if (latest.current[key] !== synced.current[key]) {
+      scheduleRefresh()
+      return
+    }
+    const list = synced.current[key] as ReadonlyArray<{ id: string }>
+    let next: Array<{ id: string }>
+    if ('removeId' in change) {
+      if (!list.some((item) => item.id === change.removeId)) return
+      next = list.filter((item) => item.id !== change.removeId)
+      scheduleRefresh()
+    } else {
+      const index = list.findIndex((item) => item.id === change.upsert.id)
+      if (index >= 0 && stableJson(list[index]) === stableJson(change.upsert)) return
+      next = index >= 0 ? list.map((item, i) => (i === index ? change.upsert : item)) : [...list, change.upsert]
+    }
+    synced.current = { ...synced.current, [key]: next }
+    latest.current = { ...latest.current, [key]: next }
+    setters[key](next as never)
+  })
+  useEffect(() => {
+    const subscribe = cloud?.subscribe
+    if (!subscribe) return
+    const unsubscribe = subscribe((change) => applyRemote(change))
+    return () => {
+      unsubscribe()
+      window.clearTimeout(refreshTimer.current)
+    }
+  }, [cloud])
 
   useEffect(() => {
     if (!cloud) return
@@ -999,6 +1044,14 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
       reportSave('all', combineResults([saved, setDemoMode(false)]))
       audit('data.import', `${data.customers.length} mijoz, ${data.transactions.length} tranzaksiya, ${data.courses.length} kurs`)
       if (saved.ok) toast.success(tr('Zaxira tiklandi: {0} mijoz, {1} tranzaksiya', { 0: data.customers.length, 1: data.transactions.length }))
+    },
+    unsyncedChanges: () => (cloud ? outboxSize(buildOutbox(synced.current, latest.current)) : 0),
+    discardUnsynced: () => {
+      if (!cloud?.outboxKey) return
+      saveOutbox(cloud.outboxKey, null)
+      outboxDirty.current = false
+      // Sahifa yopilayotganda (pagehide) qayta yozilmasin
+      synced.current = latest.current
     },
     tourOpen,
     startTour: () => {

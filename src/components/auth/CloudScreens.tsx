@@ -131,6 +131,7 @@ export function CloudDataGate({ cloud, userId, children }: { cloud: CloudAuthExt
             sync: cloud.createSync(snapshot),
             reload: () => cloud.loadSnapshot(),
             outboxKey: orgId && userId ? outboxKey(orgId, userId) : undefined,
+            subscribe: cloud.subscribe,
           }),
       )
       .catch((e: unknown) => isAlive() && setError(e instanceof Error ? e.message : String(e)))

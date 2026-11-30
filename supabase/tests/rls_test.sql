@@ -750,4 +750,56 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+
+-- 7g) Kunlik zaxira: faqat o'z markazi va data.manage; jadval va yaratish funksiyasi xodimlarga yopiq
+select public.create_daily_backups() as backups_written \gset
+do $$ begin
+  if (select count(*) from public.org_backups) < 2 then raise exception 'FAIL: har markazga zaxira yozilmadi'; end if;
+  -- Ma'lumot o'zgarmagan — qayta yozilmaydi
+  if public.create_daily_backups() <> 0 then raise exception 'FAIL: o''zgarmagan ma''lumot qayta zaxiralandi'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$
+declare
+  v_id bigint;
+  v_data jsonb;
+begin
+  select id into v_id from public.list_backups() limit 1;
+  if v_id is null then raise exception 'FAIL: administrator o''z zaxirasini ko''rmadi'; end if;
+  if (select count(*) from public.list_backups()) <> 1 then raise exception 'FAIL: boshqa markaz zaxirasi ro''yxatda'; end if;
+  v_data := public.backup_data(v_id);
+  if jsonb_array_length(v_data->'customers') = 0 then raise exception 'FAIL: zaxirada mijozlar yo''q'; end if;
+  if exists (select 1 from jsonb_array_elements(v_data->'customers') c where (c->>'organization_id')::uuid <> public.current_org_id()) then
+    raise exception 'FAIL: zaxirada boshqa markaz mijozi';
+  end if;
+  begin
+    perform 1 from public.org_backups;
+    raise exception 'FAIL: org_backups jadvali to''g''ridan-to''g''ri o''qildi';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.create_daily_backups();
+    raise exception 'FAIL: xodim create_daily_backups ni chaqirdi';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+-- B markaz administratori A zaxirasini id bo'yicha ololmaydi
+select id as a_backup from public.org_backups where organization_id = :'org_a' order by created_at desc limit 1 \gset
+select set_config('qa.a_backup', :'a_backup', false);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  begin
+    perform public.backup_data(current_setting('qa.a_backup')::bigint);
+    raise exception 'FAIL: boshqa markaz zaxirasi yuklab olindi';
+  exception when no_data_found then null; end;
+end $$;
+reset role;
+-- Kuzatuvchi (data.manage yo'q) ro'yxatni ham ko'rmaydi
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  begin
+    perform * from public.list_backups();
+    raise exception 'FAIL: kuzatuvchi zaxiralar ro''yxatini ko''rdi';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
 select 'RLS_OK' as result, :'imported' as imported;

@@ -72,6 +72,16 @@ supabase functions deploy staff
 select cron.schedule('eduflow-purge-trash', '15 3 * * *', $$select public.purge_trash()$$);
 ```
 
+- [ ] **Kunlik avtomatik zaxira** (har markaz, oxirgi 7 kun; administrator *Sozlamalar → Ma'lumotlar*'da yuklab oladi).
+      `pg_cron` migratsiyadan oldin yoqilgan bo'lsa — `supabase db push` o'zi rejalashtiradi. Aks holda *SQL Editor*:
+
+```sql
+select cron.schedule('eduflow-kunlik-zaxira', '30 22 * * *', $$select public.create_daily_backups()$$);
+```
+
+- [ ] **Realtime** (boshqa xodim o'zgarishlari darhol ko'rinadi): `supabase db push` jadvallarni `supabase_realtime`
+      publikatsiyasiga qo'shadi — qo'shimcha sozlash kerak emas (*Database → Publications*'da tekshirish mumkin).
+
 - [ ] *Project Settings → API*: `Project URL` va `anon public` kalitni yozib oling (keyingi bo'lim uchun).
       **`service_role` kalitini hech qayerga yozmang.**
 

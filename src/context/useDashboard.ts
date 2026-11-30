@@ -42,6 +42,10 @@ export interface DashboardContextValue extends EduActions {
   removeBranch: (id: string) => void
   getGroup: (id?: string) => Group | undefined
   getTeacher: (id?: string) => Teacher | undefined
+  // Bulut: serverga hali yetmagan o'zgarishlar soni (lokal rejimda 0) va ularni bekor qilish (chiqishda — umumiy
+  // kompyuterda brauzerda qolib ketmasin)
+  unsyncedChanges: () => number
+  discardUnsynced: () => void
   // To'liq ma'lumot (JSON zaxira uchun; rol bo'yicha filtrsiz)
   exportData: () => StoredData
   // Qarz hisobi uchun (utils/debts.ts): guruhlar, o'qishlar, to'lov muddati va birinchi oy qoidasi

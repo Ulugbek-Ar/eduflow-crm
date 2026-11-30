@@ -11,6 +11,7 @@ import type { StoredData } from '../../services/storage.service'
 import { cx } from '../../utils/cx'
 import { formatKilobytes, formatPercent } from '../../utils/format'
 import { CloudMigration } from './CloudMigration'
+import { CloudBackups } from './CloudBackups'
 import { Button } from '../ui/Button'
 import { BACKUP_FILE_PREFIX } from '../../constants/app'
 
@@ -141,6 +142,8 @@ export function DataSettings() {
           {tr('Yuklab olish')}
         </Button>
       </div>
+
+      <CloudBackups />
 
       {preMigration && (
         <div className="setting-row">

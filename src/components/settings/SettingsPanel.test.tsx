@@ -3,6 +3,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '../../constants/mockData'
 import { makeCustomer, makeTransaction, renderSignedIn } from '../../test/helpers'
+import { readJson, STORAGE_KEYS } from '../../services/storage.service'
 
 async function openSettings(data?: Parameters<typeof renderSignedIn>[0]) {
   const view = await renderSignedIn(data)
@@ -72,7 +73,7 @@ describe('Sozlamalar', () => {
     expect(dialog.textContent).toContain('1 ta mijoz, 1 ta tranzaksiya va 8 ta kurs/xizmat')
     await user.click(within(dialog).getByRole('button', { name: 'Hammasini o\'chirish' }))
     expect(localStorage.getItem('apex:customers')).toBe('[]')
-    expect(localStorage.getItem('apex:transactions')).toBe('[]')
+    expect(readJson(STORAGE_KEYS.transactions)).toEqual([])
     expect(localStorage.getItem('apex:courses')).toBe('[]')
     expect(storedSettings().orgName).toBe(DEFAULT_SETTINGS.orgName)
     expect(within(data).getByText(/0 ta mijoz, 0 ta tranzaksiya/)).toBeTruthy()

@@ -66,6 +66,14 @@ export function buildOutbox(synced: StoredData, latest: StoredData, now = new Da
   return empty ? null : { savedAt: now.toISOString(), lists, ...(settings ? { settings } : {}) }
 }
 
+// Yuborilmagan o'zgarishlar soni (yozuvlar + sozlama maydonlari)
+export function outboxSize(outbox: Outbox | null): number {
+  if (!outbox) return 0
+  let n = Object.keys(outbox.settings?.next ?? {}).length
+  for (const c of Object.values(outbox.lists)) n += (c?.upserts.length ?? 0) + (c?.removedIds.length ?? 0)
+  return n
+}
+
 export function saveOutbox(key: string, outbox: Outbox | null): boolean {
   try {
     if (outbox) localStorage.setItem(key, JSON.stringify(outbox))

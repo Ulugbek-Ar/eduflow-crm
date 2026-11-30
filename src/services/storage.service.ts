@@ -5,6 +5,7 @@ import type { Teacher } from '../types/teacher.types'
 import type { Enrollment, Group } from '../types/group.types'
 import type { AttendanceRecord, LessonException } from '../types/attendance.types'
 import { decodeAttendance, encodeAttendance, isCompactAttendance } from './attendanceCodec'
+import { decodeTable, encodeTable, isCompactTable } from './tableCodec'
 import type { Branch } from '../types/branch.types'
 import type { Customer, CustomerStatus, LegacyCustomerStatus } from '../types/customer.types'
 import type { Settings } from '../types/dashboard.types'
@@ -27,7 +28,8 @@ import { APP_NAME, BACKUP_APP_ID } from '../constants/app'
 
 export const STORAGE_KEYS = {
   customers: 'apex:customers',
-  transactions: 'apex:transactions',
+  // v1.2.6: ixcham format (tableCodec) — yangi kalit; eski 'apex:transactions' o'qiladi va birlashtiriladi
+  transactions: 'apex:transactions-c',
   settings: 'apex:settings',
   courses: 'apex:courses',
   seeded: 'apex:seeded',
@@ -151,27 +153,48 @@ export function clearDemoStorage(): void {
 
 // ===== Past darajadagi o'qish/yozish =====
 
-// Eski davomat kaliti (odatiy JSON ro'yxat). Yangi versiya o'qiydi, birlashtiradi va ixcham kalitga yozgach o'chiradi.
+// Eski kalitlar (odatiy JSON ro'yxat). Yangi versiya o'qiydi, birlashtiradi va ixcham kalitga yozgach o'chiradi.
 // Alohida kalit sababi: eski versiyaga qaytilsa ham (rollback) ixcham ma'lumot "buzuq" deb o'chirib yuborilmaydi
 export const LEGACY_ATTENDANCE_KEY = 'apex:attendance'
+export const LEGACY_TRANSACTIONS_KEY = 'apex:transactions'
+
+// Ixcham kalit -> eski kalit, kodlovchi va yozuvning "o'xshashlik" kaliti (ikkala kalitda bo'lsa — eskisi olinadi:
+// u eski versiyada keyinroq o'zgartirilgan)
+const COMPACT: Record<string, { legacy: string; encode: (list: unknown[]) => unknown; identity: (item: Record<string, unknown>) => string }> = {
+  [STORAGE_KEYS.attendance]: { legacy: LEGACY_ATTENDANCE_KEY, encode: encodeAttendance, identity: (a) => `${String(a.groupId)}|${String(a.customerId)}|${String(a.date)}` },
+  [STORAGE_KEYS.transactions]: { legacy: LEGACY_TRANSACTIONS_KEY, encode: encodeTable, identity: (t) => String(t.id) },
+}
 
 export function readJson(key: string): unknown {
   try {
     const raw = localStorage.getItem(physicalKey(key))
     if (raw === null) return undefined
     const value = JSON.parse(raw) as unknown
-    return isCompactAttendance(value) ? decodeAttendance(value) : value
+    if (isCompactAttendance(value)) return decodeAttendance(value)
+    return isCompactTable(value) ? decodeTable(value) : value
   } catch {
     return undefined
   }
 }
 
-// Davomat: ixcham kalit + eski kalitda qolgan yozuvlar (bir xil dars — yangisi olinadi, normalizeData'da)
-function readAttendance(): unknown {
-  const current = readJson(STORAGE_KEYS.attendance)
-  const legacy = readJson(LEGACY_ATTENDANCE_KEY)
+function hasLegacyKeys(): boolean {
+  try {
+    return Object.values(COMPACT).some((spec) => localStorage.getItem(physicalKey(spec.legacy)) !== null)
+  } catch {
+    return false
+  }
+}
+
+// Ixcham kalit + eski kalitda qolgan yozuvlar (rollback'dan keyin): bir xil yozuv bo'lsa — eski kalitdagisi
+function readCompact(key: string): unknown {
+  const spec = COMPACT[key]
+  const current = readJson(key)
+  const legacy = readJson(spec.legacy)
   if (!Array.isArray(legacy)) return current
-  return Array.isArray(current) ? [...legacy, ...current] : legacy
+  if (!Array.isArray(current)) return legacy
+  const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+  const fromLegacy = new Set(legacy.filter(isRecord).map(spec.identity))
+  return [...current.filter((item) => !isRecord(item) || !fromLegacy.has(spec.identity(item))), ...legacy]
 }
 
 export function getItem<T>(key: StorageKey, fallback: T, guard: (value: unknown) => value is T): T {
@@ -193,7 +216,8 @@ export function isQuotaError(error: unknown): boolean {
 
 export function setItem<T>(key: string, value: T): SaveResult {
   try {
-    const serialized = JSON.stringify(key === STORAGE_KEYS.attendance && Array.isArray(value) ? encodeAttendance(value) : value)
+    const compact = COMPACT[key]
+    const serialized = JSON.stringify(compact && Array.isArray(value) ? compact.encode(value) : value)
     const target = physicalKey(key)
     // Bir xil qiymatni qayta yozmaslik boshqa tablar bilan cheksiz sinxron aylanishining oldini oladi
     if (localStorage.getItem(target) !== serialized) {
@@ -201,7 +225,7 @@ export function setItem<T>(key: string, value: T): SaveResult {
       notifyStorageChanged()
     }
     // Ixcham kalitga yozildi — eski kalit endi kerak emas (joy bo'shaydi)
-    if (key === STORAGE_KEYS.attendance) localStorage.removeItem(physicalKey(LEGACY_ATTENDANCE_KEY))
+    if (compact) localStorage.removeItem(physicalKey(compact.legacy))
     return SAVED
   } catch (error) {
     // Ilova xotiradagi holat bilan ishlashda davom etadi, lekin chaqiruvchi foydalanuvchini ogohlantirishi kerak
@@ -594,13 +618,13 @@ export function createEmptyData(): StoredData {
 function readRaw(): RawData {
   return {
     customers: readJson(STORAGE_KEYS.customers),
-    transactions: readJson(STORAGE_KEYS.transactions),
+    transactions: readCompact(STORAGE_KEYS.transactions),
     settings: readJson(STORAGE_KEYS.settings),
     courses: readJson(STORAGE_KEYS.courses),
     teachers: readJson(STORAGE_KEYS.teachers),
     groups: readJson(STORAGE_KEYS.groups),
     enrollments: readJson(STORAGE_KEYS.enrollments),
-    attendance: readAttendance(),
+    attendance: readCompact(STORAGE_KEYS.attendance),
     lessonExceptions: readJson(STORAGE_KEYS.lessonExceptions),
     branches: readJson(STORAGE_KEYS.branches),
   }
@@ -664,7 +688,8 @@ export function loadData(): LoadResult {
   }
   const stored = readStored(fromVersion)
   const result: LoadResult = backupError ? { ...stored, backupError } : stored
-  if (version !== SCHEMA_VERSION || result.dropped > 0) {
+  // Eski (siqilmagan) kalitlar bor — darhol ixcham kalitlarga ko'chiriladi (joy bo'shaydi)
+  if (version !== SCHEMA_VERSION || result.dropped > 0 || hasLegacyKeys()) {
     const saved = saveAll(result.data)
     if (!saved.ok) return { ...result, saveError: saved.reason }
   }

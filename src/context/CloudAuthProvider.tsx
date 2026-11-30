@@ -243,6 +243,7 @@ export function CloudAuthProvider({ children }: { children: ReactNode }) {
         return cloudApi.loadSnapshot(fresh ?? org, profile?.role)
       },
       createSync: (snapshot) => new cloudApi.CloudSync(org?.id ?? '', snapshot.trash),
+      subscribe: org ? (onChange) => cloudApi.subscribeOrgChanges(org.id, profile?.role ?? 'viewer', onChange) : undefined,
       signUp: async (input) => {
         try {
           const result = await cloudApi.signUp(input)
@@ -254,6 +255,8 @@ export function CloudAuthProvider({ children }: { children: ReactNode }) {
       },
       sendPasswordReset: (email) => run(() => cloudApi.sendPasswordReset(email), false),
       importLocal: (data) => run(() => cloudApi.importBackup(data), false),
+      listBackups: () => cloudApi.listBackups(),
+      fetchBackup: (id) => cloudApi.fetchBackup(id),
       connectionError: state.connectionError,
       retry: () => {
         setState((s) => ({ ...s, loading: !s.profile }))

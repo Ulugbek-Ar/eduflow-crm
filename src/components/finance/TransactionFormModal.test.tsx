@@ -2,6 +2,7 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { makeCustomer, plain, renderSignedIn } from '../../test/helpers'
+import { readJson, STORAGE_KEYS } from '../../services/storage.service'
 
 describe('To\'lov qo\'shish', () => {
   it('summa formatlanadi, to\'lov jurnalga mijoz nomi bilan yoziladi', async () => {
@@ -23,7 +24,7 @@ describe('To\'lov qo\'shish', () => {
     expect(within(journal).getByText('1 ta yozuv', { exact: false })).toBeTruthy()
     expect(within(journal).getByRole('button', { name: 'Aziza Karimova' })).toBeTruthy()
 
-    const stored = JSON.parse(localStorage.getItem('apex:transactions') ?? '[]') as Array<{ customerName?: string; amount: number }>
+    const stored = (readJson(STORAGE_KEYS.transactions) ?? []) as Array<{ customerName?: string; amount: number }>
     expect(stored[0]).toMatchObject({ amount: 650_000, customerName: 'Aziza Karimova' })
   })
 
@@ -34,7 +35,7 @@ describe('To\'lov qo\'shish', () => {
     const dialog = await screen.findByRole('dialog', { name: 'To\'lov qabul qilish' })
     await user.click(within(dialog).getByRole('button', { name: 'Saqlash' }))
     expect(screen.getByRole('dialog', { name: 'To\'lov qabul qilish' })).toBeTruthy()
-    expect(localStorage.getItem('apex:transactions')).toBe('[]')
+    expect(readJson(STORAGE_KEYS.transactions)).toEqual([])
   })
 
   it('A-02: menejerga "Chiqim" ko\'rinmaydi (xarajat yozib, ma\'lumotni yo\'qotmaydi)', async () => {

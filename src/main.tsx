@@ -6,9 +6,12 @@ import { initI18n } from './i18n'
 import { currentRoute } from './router'
 import { loadWithRetry } from './utils/lazyRetry'
 import { initStorageNamespace } from './services/storage.service'
+import { registerPwa } from './pwa'
 
 // Tab demo rejimda ochilgan bo'lsa (sessionStorage), demo ma'lumot bilan davom etadi
 initStorageNamespace()
+// O'rnatiladigan ilova va internetsiz ochilish (faqat production build)
+registerPwa()
 
 // Har sahifa o'z bo'lagida: landing panel kodini yuklamaydi va aksincha
 async function loadPage(): Promise<ComponentType> {

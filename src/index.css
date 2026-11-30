@@ -2802,6 +2802,11 @@ a.btn {
   font-size: 0.88rem;
 }
 
+.plan-bar.is-info {
+  background: var(--primary-soft);
+  color: var(--text);
+}
+
 .plan-bar.is-warning {
   background: var(--warning-soft);
   color: var(--warning-text);
@@ -5027,4 +5032,22 @@ ol.steps-list {
     position: absolute;
     inset: -4px;
   }
+}
+
+/* Bulut: kunlik avtomatik zaxiralar ro'yxati (Sozlamalar -> Ma'lumotlar) */
+.backup-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.backup-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
 }

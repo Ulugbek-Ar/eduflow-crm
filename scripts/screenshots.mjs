@@ -73,6 +73,8 @@ async function newPage(browser, { width, height, theme }) {
     reducedMotion: 'reduce',
     // Demo paneli va bildirishnomalarni yashirish uchun <style> qo'shiladi
     bypassCSP: true,
+    // Service worker keshi landing rasmlarini page.route dan o'tkazib yubormasin
+    serviceWorkers: 'block',
   })
   await context.addInitScript(([t, lang]) => {
     try {
@@ -213,8 +215,10 @@ const SHOTS = [
     landing: 'attendance',
     run: async (p) => {
       await goTo(p, 'Guruhlar')
-      await p.locator('table .link-btn').filter({ hasText: 'IELTS — kechki' }).click()
-      const drawer = p.getByRole('dialog', { name: 'IELTS — kechki' })
+      // Rus tilida demo guruh nomi ham ruscha (services/demo/russian.ts)
+      const groupName = LANG === 'ru' ? 'IELTS — вечерняя' : 'IELTS — kechki'
+      await p.locator('table .link-btn').filter({ hasText: groupName }).click()
+      const drawer = p.getByRole('dialog', { name: groupName })
       await drawer.getByRole('tab', { name: L('Davomat') }).click()
       await drawer.locator('table.att-grid').waitFor()
       await settle(p)

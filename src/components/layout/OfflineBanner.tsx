@@ -24,7 +24,7 @@ export function OfflineBanner() {
     <div className="plan-bar is-warning offline-bar" role="status">
       <strong>{tr('Internet yo\'q.')}</strong>{' '}
       {cloud
-        ? tr('Kiritgan o\'zgarishlaringiz internet qaytgach serverga yuboriladi. Sahifani yopmang.')
+        ? tr('Kiritgan o\'zgarishlaringiz shu brauzerda saqlanadi va internet qaytgach serverga yuboriladi.')
         : tr('Ish davom etadi — ma\'lumotlar shu brauzerda saqlanadi.')}
     </div>
   )

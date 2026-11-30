@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { makeCustomer, makeTransaction } from '../test/helpers'
-import { CloudSync, logEvent, setClient, SyncConflictError } from './supabase'
+import { backupToData, CloudSync, logEvent, remoteChange, setClient, SyncConflictError } from './supabase'
 
 type Call = { op: string; table?: string; args?: unknown }
 
@@ -194,5 +194,42 @@ describe('B-04: konflikt (lost update)', () => {
     await expect(sync.customers([a2], [{ ...a2, name: 'Ikki' }])).resolves.toBeUndefined()
     server.customers[0].updated_at = '2026-11-20T12:00:00+00:00'
     await expect(sync.customers([a2], [{ ...a2, name: 'Uch' }])).rejects.toBeInstanceOf(SyncConflictError)
+  })
+})
+
+describe('Realtime: jadval o\'zgarishi -> ilova ro\'yxati', () => {
+  const row = { id: 'c1', organization_id: 'org-1', name: 'Aziza', phone: '+998 90 123 45 67', course: 'IELTS', status: 'new', source: 'instagram', created_at: '2026-11-01T10:00:00Z' }
+  it('yangi/o\'zgargan qator — upsert; savatchaga o\'tgan — removeId; sinov (is_test) to\'lovi — removeId', () => {
+    expect(remoteChange('org-1', 'customers', 'INSERT', row, null)).toMatchObject({ key: 'customers', upsert: { id: 'c1', name: 'Aziza' } })
+    expect(remoteChange('org-1', 'customers', 'UPDATE', { ...row, deleted_at: '2026-11-02T00:00:00Z' }, null)).toEqual({ key: 'customers', removeId: 'c1' })
+    const tx = { id: 't1', organization_id: 'org-1', type: 'income', amount: 100, method: 'card', category: 'course_fee', note: '', status: 'paid', date: '2026-11-01T10:00:00Z', provider: 'payme', is_test: true }
+    expect(remoteChange('org-1', 'transactions', 'UPDATE', tx, null)).toEqual({ key: 'transactions', removeId: 't1' })
+  })
+
+  it('davomat o\'chirildi — removeId; boshqa markaz qatori va noma\'lum jadval — e\'tiborsiz', () => {
+    expect(remoteChange('org-1', 'attendance', 'DELETE', null, { id: 'a1', organization_id: 'org-1' })).toEqual({ key: 'attendance', removeId: 'a1' })
+    expect(remoteChange('org-1', 'attendance', 'DELETE', null, { id: 'a1', organization_id: 'org-2' })).toBeNull()
+    expect(remoteChange('org-1', 'attendance', 'DELETE', null, { id: 'a1' })).toBeNull()
+    expect(remoteChange('org-1', 'customers', 'INSERT', { ...row, organization_id: 'org-2' }, null)).toBeNull()
+    expect(remoteChange('org-1', 'audit_log', 'INSERT', row, null)).toBeNull()
+  })
+})
+
+describe('Kunlik zaxira (server) -> JSON zaxira', () => {
+  it('jadval qatorlari ilova ma\'lumotiga: savatchadagilar va sinov to\'lovlari tushiriladi, sozlamalar tekshiriladi', () => {
+    const customer = { id: 'c1', organization_id: 'o', name: 'Aziza', phone: '+998 90 123 45 67', course: 'IELTS', status: 'paid', source: 'instagram', created_at: '2026-11-01T10:00:00Z' }
+    const tx = { id: 't1', organization_id: 'o', type: 'income', amount: 650000, method: 'card', category: 'course_fee', note: '', status: 'paid', date: '2026-11-02T10:00:00Z', customer_id: 'c1' }
+    const data = backupToData({
+      format: 1,
+      settings: { orgName: 'Bilim' },
+      customers: [customer, { ...customer, id: 'c2', deleted_at: '2026-11-03T00:00:00Z' }],
+      transactions: [tx, { ...tx, id: 't2', is_test: true }],
+      attendance: [],
+    })
+    expect(data.customers.map((c) => c.id)).toEqual(['c1'])
+    expect(data.transactions.map((t) => t.id)).toEqual(['t1'])
+    expect(data.settings.orgName).toBe('Bilim')
+    expect(data.groups).toEqual([])
+    expect(backupToData(null).customers).toEqual([])
   })
 })

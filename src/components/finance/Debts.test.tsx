@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMockCourses } from '../../constants/mockData'
 import { makeCustomer, makeTransaction, plain, renderSignedIn } from '../../test/helpers'
 import type { Enrollment, Group } from '../../types/group.types'
+import { readJson, STORAGE_KEYS } from '../../services/storage.service'
 
 const [ielts] = createMockCourses()
 
@@ -31,7 +32,7 @@ const enrollment = (patch: Partial<Enrollment> = {}): Enrollment => ({
   ...patch,
 })
 
-const storedTx = () => JSON.parse(localStorage.getItem('apex:transactions') ?? '[]') as Array<Record<string, unknown>>
+const storedTx = () => (readJson(STORAGE_KEYS.transactions) ?? []) as Array<Record<string, unknown>>
 
 // Bugun — 20-noyabr: Aziza uchun sentabr, oktabr va noyabr (muddat — 10-sana) to'lanishi kerak, Bobur uchun — noyabr
 const data = (transactions = [makeTransaction({ id: 't0', amount: ielts.monthlyPrice, date: '2026-09-03T10:00:00.000Z', period: '2026-09' })]) => ({

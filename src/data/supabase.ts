@@ -342,6 +342,45 @@ export async function loadSnapshot(org: CloudOrg, role: Role = 'admin'): Promise
   }
 }
 
+// ===== Kunlik avtomatik zaxira (serverda, 7 kun) =====
+export interface CloudBackupInfo {
+  id: number
+  createdAt: string
+  sizeBytes: number
+  rows: number
+}
+
+export async function listBackups(): Promise<CloudBackupInfo[]> {
+  const { data, error } = await getClient().rpc('list_backups')
+  fail(error)
+  return ((data ?? []) as Row[]).map((r) => ({ id: Number(r.id), createdAt: String(r.created_at), sizeBytes: Number(r.size_bytes) || 0, rows: Number(r.rows) || 0 }))
+}
+
+// Server nusxasi (jadval qatorlari) -> ilova ma'lumoti (savatchadagilarsiz) — JSON zaxira fayli uchun
+export function backupToData(payload: unknown): StoredData {
+  const p = (typeof payload === 'object' && payload !== null ? payload : {}) as Record<string, unknown>
+  const rows = (key: string) => (Array.isArray(p[key]) ? (p[key] as Row[]) : [])
+  const active = (key: string) => rows(key).filter((r) => !r.deleted_at)
+  return {
+    customers: active('customers').map(rowToCustomer),
+    transactions: active('transactions').filter(isLiveTransactionRow).map(rowToTransaction),
+    courses: active('courses').map(rowToCourse),
+    settings: sanitizeSettings(p.settings),
+    teachers: active('teachers').map(rowToTeacher),
+    groups: active('groups').map(rowToGroup),
+    enrollments: active('enrollments').map(rowToEnrollment),
+    attendance: rows('attendance').map(rowToAttendance),
+    lessonExceptions: rows('lesson_exceptions').map(rowToException),
+    branches: rows('branches').map(rowToBranch),
+  }
+}
+
+export async function fetchBackup(id: number): Promise<StoredData> {
+  const { data, error } = await getClient().rpc('backup_data', { p_id: id })
+  fail(error)
+  return backupToData(data)
+}
+
 const UPSERT_CHUNK = 500
 // O'chirish so'rovida id'lar URL'da (?id=in.(...)) ketadi — juda uzun URL (414) bo'lmasin: 150 tadan
 const DELETE_CHUNK = 150
@@ -354,6 +393,65 @@ function chunks<T>(items: readonly T[], size: number): T[][] {
 
 import { SyncConflictError } from './syncConflict'
 export { SyncConflictError }
+
+// ===== Realtime: boshqa xodimlar o'zgarishlari darhol =====
+// Jadval o'zgarishi (Supabase Realtime, RLS bo'yicha — faqat xodim ko'ra oladigan qatorlar) -> ilova ro'yxatiga.
+// removeId — o'chirilgan (savatchaga) yoki bekor qilingan yozuv; refresh — to'liq yangilash kerak (sozlamalar)
+export type RemoteChange = { key: ListKey; upsert: { id: string } } | { key: ListKey; removeId: string } | { refresh: true }
+
+const REALTIME_TABLES: ReadonlyArray<readonly [table: string, key: ListKey, map: (r: Row) => { id: string }, softDelete: boolean]> = [
+  ['customers', 'customers', rowToCustomer, true],
+  ['transactions', 'transactions', rowToTransaction, true],
+  ['courses', 'courses', rowToCourse, true],
+  ['teachers', 'teachers', rowToTeacher, true],
+  ['groups', 'groups', rowToGroup, true],
+  ['enrollments', 'enrollments', rowToEnrollment, true],
+  ['attendance', 'attendance', rowToAttendance, false],
+  ['lesson_exceptions', 'lessonExceptions', rowToException, false],
+  ['branches', 'branches', rowToBranch, false],
+]
+
+// Qator -> o'zgarish (sof funksiya, testlanadi). Boshqa markaz qatori (DELETE'da filtr ishlamaydi) — null
+export function remoteChange(org: string, table: string, event: string, row: Row | null, old: Row | null): RemoteChange | null {
+  const spec = REALTIME_TABLES.find(([name]) => name === table)
+  if (!spec) return null
+  const [, key, map, softDelete] = spec
+  if (event === 'DELETE') {
+    if (!old || String(old.organization_id ?? '') !== org || old.id === undefined) return null
+    return { key, removeId: String(old.id) }
+  }
+  if (!row || String(row.organization_id ?? '') !== org) return null
+  if ((softDelete && row.deleted_at) || (table === 'transactions' && !isLiveTransactionRow(row))) return { key, removeId: String(row.id) }
+  return { key, upsert: map(row) }
+}
+
+// role — o'qituvchi mijozlar jadvalini ko'rmaydi (ro'yxati teacher_roster'dan) — mijoz o'zgarishlari tinglanmaydi
+// Realtime ishlamasa (eski server, tarmoq) — ilova odatdagi davriy yangilash bilan ishlayveradi
+export function subscribeOrgChanges(org: string, role: Role, onChange: (change: RemoteChange) => void): () => void {
+  try {
+    return subscribeChannel(org, role, onChange)
+  } catch {
+    return () => undefined
+  }
+}
+
+function subscribeChannel(org: string, role: Role, onChange: (change: RemoteChange) => void): () => void {
+  const sb = getClient()
+  const channel = sb.channel(`org-${org}`)
+  for (const [table] of REALTIME_TABLES) {
+    if (role === 'teacher' && (table === 'customers' || table === 'teachers')) continue
+    channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `organization_id=eq.${org}` }, (payload) => {
+      const change = remoteChange(org, table, payload.eventType, (payload.new ?? null) as Row | null, (payload.old ?? null) as Row | null)
+      if (change) onChange(change)
+    })
+  }
+  // Markaz sozlamalari yoki tarifi o'zgardi
+  channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'organizations', filter: `id=eq.${org}` }, () => onChange({ refresh: true }))
+  channel.subscribe()
+  return () => {
+    void sb.removeChannel(channel)
+  }
+}
 
 const versionMs = (value: unknown): number | null => (typeof value === 'string' && value ? Date.parse(value) : null)
 

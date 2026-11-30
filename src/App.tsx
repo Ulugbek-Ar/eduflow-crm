@@ -3,6 +3,7 @@ import { CustomerTable } from './components/customers/CustomerTable'
 import { DemoBar } from './components/layout/DemoBar'
 import { MobileNav } from './components/layout/MobileNav'
 import { OfflineBanner } from './components/layout/OfflineBanner'
+import { UpdateBanner } from './components/layout/UpdateBanner'
 import { SubscriptionBanner } from './components/layout/SubscriptionBanner'
 import { PeriodBar } from './components/layout/PeriodBar'
 import { Header } from './components/layout/Header'
@@ -235,6 +236,7 @@ function Shell() {
       <div className="content">
         <DemoBar />
         <OfflineBanner />
+        <UpdateBanner />
         <SubscriptionBanner />
         <Header />
         <main className="main" id="main-content" tabIndex={-1}>

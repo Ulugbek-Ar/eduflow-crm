@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { generateDemo } from './demo/generator'
 import { decodeAttendance, encodeAttendance, isCompactAttendance } from './attendanceCodec'
+import { encodeTable } from './tableCodec'
 import { createEmptyData, LEGACY_ATTENDANCE_KEY, loadData, saveAll, setItem, STORAGE_KEYS, STORAGE_LIMIT_BYTES } from './storage.service'
 import type { AttendanceRecord } from '../types/attendance.types'
 
@@ -42,16 +43,17 @@ describe('Davomat ixcham saqlanadi (brauzer xotirasi ~5 MB)', () => {
     expect(localStorage.getItem(LEGACY_ATTENDANCE_KEY)).toBeNull()
   })
 
-  it('sig\'im: 250 o\'quvchi bir yillik tarix bilan (12 to\'lov, 144 dars) brauzer xotirasiga sig\'adi', () => {
+  it('sig\'im: 350 o\'quvchi bir yillik tarix bilan (12 to\'lov, 144 dars) brauzer xotirasiga sig\'adi', () => {
     // Bir yozuvning o'rtacha hajmi demo markazdan; bir o'quvchiga yiliga 12 to'lov va 144 dars (haftasiga 3)
     const data = generateDemo(NOW)
     const avg = (list: readonly unknown[]) => JSON.stringify(list).length / list.length
     const attendance = JSON.stringify(encodeAttendance(data.attendance)).length / data.attendance.length
-    const perStudent = avg(data.customers) + avg(data.enrollments) + 12 * avg(data.transactions) + 144 * attendance
-    const legacyPerStudent = perStudent - 144 * attendance + 144 * avg(data.attendance)
+    const payment = JSON.stringify(encodeTable(data.transactions)).length / data.transactions.length
+    const perStudent = avg(data.customers) + avg(data.enrollments) + 12 * payment + 144 * attendance
+    const legacyPerStudent = avg(data.customers) + avg(data.enrollments) + 12 * avg(data.transactions) + 144 * avg(data.attendance)
     // Brauzer satrni UTF-16 da saqlaydi (belgi ~2 bayt)
-    expect(250 * perStudent * 2).toBeLessThan(STORAGE_LIMIT_BYTES * 0.8)
+    expect(350 * perStudent * 2).toBeLessThan(STORAGE_LIMIT_BYTES * 0.8)
     // Avvalgi format bilan sig'mas edi
-    expect(250 * legacyPerStudent * 2).toBeGreaterThan(STORAGE_LIMIT_BYTES)
+    expect(350 * legacyPerStudent * 2).toBeGreaterThan(STORAGE_LIMIT_BYTES)
   })
 })
