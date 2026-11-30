@@ -3,15 +3,21 @@ import { ROLE_LABELS } from '../../auth/permissions'
 import { Icon } from '../../constants/navigation'
 import { useDashboard } from '../../context/useDashboard'
 import { useAuth } from '../../hooks/useAuth'
+import { useConfirm } from '../../hooks/useConfirm'
 import { useTheme } from '../../hooks/useTheme'
 import { useToast } from '../../hooks/useToast'
 import { displayName } from '../../services/users.service'
 import { getInitials } from '../../utils/customers'
 import { scrollToId } from '../../utils/scroll'
 import { Dropdown } from '../ui/Dropdown'
+import { useSyncExternalStore } from 'react'
+import { canInstall, promptInstall, subscribePwa } from '../../pwa'
 
 export function ProfileMenu() {
-  const { setActiveSection } = useDashboard()
+  const { setActiveSection, unsyncedChanges, discardUnsynced } = useDashboard()
+  const confirm = useConfirm()
+  // Brauzer ilovani o'rnatishni taklif qila oladi (Android Chrome, kompyuterda Chrome/Edge)
+  const installable = useSyncExternalStore(subscribePwa, canInstall, () => false)
   const { user, logout, mode } = useAuth()
   const toast = useToast()
   const { resolved, setPreference } = useTheme()
@@ -34,7 +40,7 @@ export function ProfileMenu() {
         </div>
       }
       trigger={(props) => (
-        <button type="button" className="profile-btn" aria-label={tr('Profil: {0}', { 0: name })} {...props}>
+        <button type="button" className="profile-btn" aria-label={tr('{0} — profil menyusi', { 0: `${name} ${role}` })} {...props}>
           <span className="avatar avatar-sm" aria-hidden="true">
             {getInitials(name)}
           </span>
@@ -65,11 +71,38 @@ export function ProfileMenu() {
               icon: resolved === 'dark' ? 'sun' : 'moon',
               onSelect: () => setPreference(resolved === 'dark' ? 'light' : 'dark'),
             },
+            ...(installable
+              ? [
+                  {
+                    id: 'install',
+                    label: tr('Ilovani o\'rnatish'),
+                    description: tr('Telefon yoki kompyuterda alohida ilova sifatida'),
+                    icon: 'download' as const,
+                    onSelect: () => {
+                      promptInstall().then((ok) => ok && toast.success(tr('Ilova o\'rnatildi')))
+                    },
+                  },
+                ]
+              : []),
             {
               id: 'logout',
               label: mode === 'demo' ? tr('Demo\'dan chiqish') : tr('Chiqish'),
               icon: 'logout',
-              onSelect: () => {
+              onSelect: async () => {
+                // Bulut: internet yo'qligida kiritilgan, hali serverga yetmagan o'zgarishlar
+                const pending = unsyncedChanges()
+                if (pending > 0) {
+                  const ok = await confirm({
+                    title: tr('Saqlanmagan o\'zgarishlar bor'),
+                    message: tr('{0} ta o\'zgarish hali serverga yuborilmagan (internet yo\'q). Chiqsangiz, ular o\'chiriladi. Internetni tekshirib, bir oz kuting.', { 0: pending }),
+                    confirmLabel: tr('Baribir chiqish'),
+                    cancelLabel: tr('Qolish'),
+                    tone: 'danger',
+                  })
+                  if (!ok) return
+                }
+                // Umumiy kompyuterda xodim ma'lumoti brauzerda qolmasin
+                discardUnsynced()
                 logout()
                 toast.info(mode === 'demo' ? tr('Demo yopildi — namunaviy ma\'lumot o\'chirildi') : tr('Tizimdan chiqdingiz'))
               },

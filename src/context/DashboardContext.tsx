@@ -1,7 +1,7 @@
 import { tr } from '../i18n'
 import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { sectionAllowed, sectionPermissions } from '../auth/permissions'
+import { canOpenSection, SECTION_PERMISSION, sectionAllowed, sectionPermissions } from '../auth/permissions'
 import type { Permission } from '../auth/permissions'
 import { CATEGORY_LABELS, STATUS_LABELS, TX_STATUS_LABELS, TYPE_LABELS } from '../constants/navigation'
 import { AuthContext, useAuditActor, useCan } from '../hooks/useAuth'
@@ -32,8 +32,11 @@ import {
   LIST_KEYS,
   STORAGE_KEYS,
 } from '../services/storage.service'
+import { estimateStorageUsage } from '../services/storage.service'
 import type { ListKey, SaveResult, StoredData } from '../services/storage.service'
-import type { CloudSnapshot, CloudSync } from '../data/supabase'
+import type { CloudSnapshot, CloudSync, RemoteChange } from '../data/supabase'
+import { SyncConflictError } from '../data/syncConflict'
+import { buildOutbox, loadOutbox, outboxSize, rebaseOutbox, saveOutbox } from '../data/cloudOutbox'
 import type { Settings } from '../types/dashboard.types'
 import type { Customer, CustomerFilters, CustomerInput, CustomerSortKey } from '../types/customer.types'
 import type { DateRange, ModalState, ModalType, Section, SortState } from '../types/dashboard.types'
@@ -109,7 +112,14 @@ export interface CloudBinding {
   sync: CloudSync
   // Serverdan yangi holat (boshqa xodimlar o'zgarishlari): oyna ochilganda, internet qaytganda va davriy
   reload?: () => Promise<CloudSnapshot>
+  // Yuborilmagan o'zgarishlar shu kalit bilan brauzerga yoziladi (markaz + xodim bo'yicha)
+  outboxKey?: string
+  // Realtime: boshqa xodimlar o'zgarishlari darhol (qaytaradi — obunani bekor qilish)
+  subscribe?: (onChange: (change: RemoteChange) => void) => () => void
 }
+
+// Lokal rejim: shu foizdan oshsa ochilganda ogohlantiriladi (Sozlamalar → Ma'lumotlar dagi chegara bilan bir xil)
+export const STORAGE_WARNING_PERCENT = 80
 
 // Bulut: boshqa xodimlar kiritgan o'zgarishlarni olib kelish oralig'i
 export const CLOUD_REFRESH_MS = 90_000
@@ -141,10 +151,22 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
   useEffect(() => {
     if (tourOpen) markTourDone(tourKey)
   }, [tourOpen, tourKey])
-  const [initial] = useState(() => (cloud ? { data: cloud.initial.data, dropped: 0 } : loadData()))
+  // Bulut: oldingi seansdan yuborilmay qolgan o'zgarishlar serverdagi yangi holat ustiga qo'yiladi
+  const [restoredOutbox] = useState(() => {
+    if (!cloud?.outboxKey) return null
+    const outbox = loadOutbox(cloud.outboxKey)
+    if (!outbox) {
+      saveOutbox(cloud.outboxKey, null)
+      return null
+    }
+    return rebaseOutbox(cloud.initial.data, outbox)
+  })
+  const [initial] = useState(() => (cloud ? { data: restoredOutbox?.data ?? cloud.initial.data, dropped: 0 } : loadData()))
   const [trash, setTrash] = useState(() => (cloud ? cloud.initial.trash : loadTrash()))
   // Saqlanmagan o'zgarishlar bayrog'i renderga ta'sir qilmaydi, shuning uchun ref
   const unsavedRef = useRef(false)
+  // B-04: konfliktlar soni — o'zgarsa serverdagi holat olib kelinadi
+  const [conflicts, setConflicts] = useState(0)
   const startupNoticeRef = useRef(false)
   const [saveMonitor] = useState(createSaveMonitor)
   const [customers, setCustomers] = useState(initial.data.customers)
@@ -156,12 +178,17 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
   const [enrollments, setEnrollments] = useState(initial.data.enrollments)
   const [attendance, setAttendance] = useState(initial.data.attendance)
   const [lessonExceptions, setLessonExceptions] = useState(initial.data.lessonExceptions)
+  const [exams, setExams] = useState(initial.data.exams)
   const [branches, setBranches] = useState(initial.data.branches)
   const [branchFilter, setBranchFilter] = usePersistentState(BRANCH_FILTER_KEY, '', isString)
   const [isDemo, setIsDemo] = useState(() => !cloud && isDemoMode())
   const [search, setSearch] = useState('')
   const [dateRange, setDateRange] = useState<DateRange>('month')
-  const [activeSection, setSection] = useState<Section>('overview')
+  // A-09: bo'lim manzilda (#finance) — sahifa yangilansa ham shu bo'lim ochiladi (ruxsat bo'lsa)
+  const [activeSection, setSection] = useState<Section>(() => {
+    const fromHash = window.location.hash.slice(1) as Section
+    return fromHash && fromHash in SECTION_PERMISSION && canOpenSection(role, fromHash) ? fromHash : 'overview'
+  })
   const [modal, setModal] = useState<ModalState>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = usePersistentState(SIDEBAR_COLLAPSED_KEY, false, isBoolean)
@@ -187,6 +214,16 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     if (initial.backupError) toast.error(tr('Yangilanishdan oldingi zaxira nusxasi saqlanmadi (brauzer xotirasi to\'lgan). Sozlamalar → Ma\'lumotlar\'dan JSON zaxira yuklab oling.'))
   }, [initial.backupError, toast])
 
+  // Lokal rejim: brauzer xotirasi (~5 MB) to'lib qolayotgan bo'lsa — saqlash xatosidan OLDIN ogohlantirish
+  // Faqat ochilganda bir marta o'lchanadi
+  const [startupUsage] = useState(() => (cloud || isDemoMode() ? 0 : estimateStorageUsage().percent))
+  const usageNoticeRef = useRef(false)
+  useEffect(() => {
+    if (startupUsage < STORAGE_WARNING_PERCENT || usageNoticeRef.current) return
+    usageNoticeRef.current = true
+    toast.error(tr('Brauzer xotirasi {0}% to\'lgan. JSON zaxira oling; markaz kattalashgan bo\'lsa — bulutli rejimga o\'ting (Sozlamalar → Ma\'lumotlar).', { 0: Math.round(startupUsage) }))
+  }, [startupUsage, toast])
+
   useEffect(() => {
     if (initial.dropped > 0 && !startupNoticeRef.current) {
       startupNoticeRef.current = true
@@ -206,13 +243,22 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
   // Har bir ro'yxat o'zgarganda alohida yoziladi; natija reportSave orqali kuzatiladi
   // Bulut: oxirgi muvaffaqiyatli yuborilgan holat va navbat (o'zgarishlar ketma-ket, faqat farqi yuboriladi).
   // Xato bo'lsa holat yangilanmaydi — keyingi o'zgarishda farq qayta yuboriladi
-  const synced = useRef(initial.data)
+  const synced = useRef(restoredOutbox?.synced ?? initial.data)
   // Ilovadagi eng oxirgi holat (yuborilgan-yuborilmaganidan qat'i nazar) — qayta urinish va yangilash uchun
   const latest = useRef<StoredData>(initial.data)
   const queue = useRef<Promise<void>>(Promise.resolve())
+  // Brauzerda yuborilmagan o'zgarishlar yozuvi bor — har o'zgarishda yangilanadi, hammasi yetib borgach o'chiriladi
+  const outboxDirty = useRef(restoredOutbox !== null)
+  const persistOutbox = useEffectEvent(() => {
+    if (!cloud?.outboxKey) return
+    const outbox = buildOutbox(synced.current, latest.current)
+    saveOutbox(cloud.outboxKey, outbox)
+    outboxDirty.current = outbox !== null
+  })
   const pushCloud = useEffectEvent(<K extends ListKey | 'settings'>(key: K, next: StoredData[K]) => {
     if (!cloud) return
     latest.current = { ...latest.current, [key]: next }
+    if (outboxDirty.current) persistOutbox()
     if (synced.current[key] === next) return
     queue.current = queue.current.then(async () => {
       const prev = synced.current[key]
@@ -220,20 +266,56 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
         if (key === 'settings') await cloud.sync.settings(next as Settings)
         else await cloud.sync.list(key as ListKey, prev as never, next as never)
         synced.current = { ...synced.current, [key]: next }
+        if (outboxDirty.current) persistOutbox()
         onSaved(key, { ok: true })
-      } catch {
+      } catch (error) {
+        // B-04: boshqa xodim shu yozuvni o'zgartirgan — ustidan yozilmaydi, serverdagi holat olib kelinadi
+        if (error instanceof SyncConflictError) {
+          synced.current = { ...synced.current, [key]: next }
+          latest.current = { ...latest.current, [key]: next }
+          if (outboxDirty.current) persistOutbox()
+          onSaved(key, { ok: true })
+          toast.error(tr('Boshqa xodim {0} ta yozuvni siz bilan bir vaqtda o\'zgartirgan — sizning o\'zgarishingiz saqlanmadi, yangi holat yuklandi', { 0: error.ids.length }))
+          setConflicts((n) => n + 1)
+          return
+        }
+        // Sahifa yopilsa ham yo'qolmasin — brauzerga yoziladi, internet qaytganda yoki keyingi kirishda yuboriladi
+        persistOutbox()
         onSaved(key, { ok: false, reason: 'network' })
       }
     })
   })
 
+  const outboxNoticeRef = useRef(false)
+  useEffect(() => {
+    if (!restoredOutbox || outboxNoticeRef.current) return
+    outboxNoticeRef.current = true
+    if (restoredOutbox.restored > 0) toast.info(tr('Oldingi seansda internet yo\'qligida kiritilgan {0} ta o\'zgarish tiklandi va serverga yuborilmoqda', { 0: restoredOutbox.restored }))
+    if (restoredOutbox.skipped > 0) toast.error(tr('{0} ta o\'zgarish saqlanmadi: boshqa xodim bu yozuvlarni o\'chirgan', { 0: restoredOutbox.skipped }))
+  }, [restoredOutbox, toast])
+
   useEffect(() => (cloud ? pushCloud('branches', branches) : onSaved(STORAGE_KEYS.branches, setItem(STORAGE_KEYS.branches, branches))), [branches, cloud])
+  const latestDiffers = useEffectEvent(() => ([...LIST_KEYS, 'settings'] as const).some((key) => latest.current[key] !== synced.current[key]))
   // Yuborilmay qolgan o'zgarishlar (internet yo'q edi) — qayta yuboriladi
   const retryCloud = useEffectEvent(() => {
     for (const key of [...LIST_KEYS, 'settings'] as const) {
       if (latest.current[key] !== synced.current[key]) pushCloud(key, latest.current[key])
     }
   })
+
+  const setters: { [K in ListKey | 'settings']: (value: never) => void } = {
+    branches: setBranches,
+    customers: setCustomers,
+    transactions: setTransactions,
+    courses: setCourses,
+    teachers: setTeachers,
+    groups: setGroups,
+    enrollments: setEnrollments,
+    attendance: setAttendance,
+    lessonExceptions: setLessonExceptions,
+    exams: setExams,
+    settings: setSettings,
+  }
 
   // Serverdagi yangi holatni olish: faqat yuborilmagan o'zgarishi YO'Q ro'yxatlar almashtiriladi
   const refreshCloud = useEffectEvent(() => {
@@ -242,18 +324,6 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     queue.current = queue.current.then(async () => {
       try {
         const snapshot = await reload()
-        const setters: { [K in ListKey | 'settings']: (value: never) => void } = {
-          branches: setBranches,
-          customers: setCustomers,
-          transactions: setTransactions,
-          courses: setCourses,
-          teachers: setTeachers,
-          groups: setGroups,
-          enrollments: setEnrollments,
-          attendance: setAttendance,
-          lessonExceptions: setLessonExceptions,
-          settings: setSettings,
-        }
         let clean = true
         for (const key of [...LIST_KEYS, 'settings'] as const) {
           if (latest.current[key] !== synced.current[key]) {
@@ -277,6 +347,52 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
   })
 
   useEffect(() => {
+    if (conflicts > 0) refreshCloud()
+  }, [conflicts])
+
+  // Realtime: boshqa xodim o'zgartirgan yozuv darhol ro'yxatga qo'yiladi. Shu ro'yxatda yuborilmagan o'zgarish bo'lsa
+  // yoki o'chirish (savatcha ham yangilansin) — bir oz kutib to'liq yangilash (refreshCloud: konflikt qoidalari bilan)
+  const refreshTimer = useRef<number | undefined>(undefined)
+  const scheduleRefresh = useEffectEvent(() => {
+    window.clearTimeout(refreshTimer.current)
+    refreshTimer.current = window.setTimeout(() => refreshCloud(), 1500)
+  })
+  const applyRemote = useEffectEvent((change: RemoteChange) => {
+    if ('refresh' in change) {
+      scheduleRefresh()
+      return
+    }
+    const { key } = change
+    if (latest.current[key] !== synced.current[key]) {
+      scheduleRefresh()
+      return
+    }
+    const list = synced.current[key] as ReadonlyArray<{ id: string }>
+    let next: Array<{ id: string }>
+    if ('removeId' in change) {
+      if (!list.some((item) => item.id === change.removeId)) return
+      next = list.filter((item) => item.id !== change.removeId)
+      scheduleRefresh()
+    } else {
+      const index = list.findIndex((item) => item.id === change.upsert.id)
+      if (index >= 0 && stableJson(list[index]) === stableJson(change.upsert)) return
+      next = index >= 0 ? list.map((item, i) => (i === index ? change.upsert : item)) : [...list, change.upsert]
+    }
+    synced.current = { ...synced.current, [key]: next }
+    latest.current = { ...latest.current, [key]: next }
+    setters[key](next as never)
+  })
+  useEffect(() => {
+    const subscribe = cloud?.subscribe
+    if (!subscribe) return
+    const unsubscribe = subscribe((change) => applyRemote(change))
+    return () => {
+      unsubscribe()
+      window.clearTimeout(refreshTimer.current)
+    }
+  }, [cloud])
+
+  useEffect(() => {
     if (!cloud) return
     const onOnline = () => {
       retryCloud()
@@ -285,13 +401,19 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     const onVisible = () => {
       if (document.visibilityState === 'visible') onOnline()
     }
+    // Sahifa yopilayotganda yuborilmagan o'zgarish bo'lsa — brauzerga yoziladi
+    const onHide = () => {
+      if (outboxDirty.current || latestDiffers()) persistOutbox()
+    }
     window.addEventListener('online', onOnline)
+    window.addEventListener('pagehide', onHide)
     document.addEventListener('visibilitychange', onVisible)
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible' && navigator.onLine !== false) onOnline()
     }, CLOUD_REFRESH_MS)
     return () => {
       window.removeEventListener('online', onOnline)
+      window.removeEventListener('pagehide', onHide)
       document.removeEventListener('visibilitychange', onVisible)
       window.clearInterval(timer)
     }
@@ -309,6 +431,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     () => (cloud ? pushCloud('lessonExceptions', lessonExceptions) : onSaved(STORAGE_KEYS.lessonExceptions, setItem(STORAGE_KEYS.lessonExceptions, lessonExceptions))),
     [lessonExceptions, cloud],
   )
+  useEffect(() => (cloud ? pushCloud('exams', exams) : onSaved(STORAGE_KEYS.exams, setItem(STORAGE_KEYS.exams, exams))), [exams, cloud])
   useEffect(() => {
     if (!cloud) onSaved(TRASH_KEY, saveTrash(trash))
   }, [trash, cloud])
@@ -372,6 +495,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
       if (is(STORAGE_KEYS.enrollments)) setEnrollments(data.enrollments)
       if (is(STORAGE_KEYS.attendance)) setAttendance(data.attendance)
       if (is(STORAGE_KEYS.lessonExceptions)) setLessonExceptions(data.lessonExceptions)
+      if (is(STORAGE_KEYS.exams)) setExams(data.exams)
       if (is(STORAGE_KEYS.branches)) setBranches(data.branches)
     }
     window.addEventListener('storage', onStorage)
@@ -511,6 +635,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     enrollments,
     attendance,
     lessonExceptions,
+    exams,
     settings,
     setCustomers,
     setTeachers,
@@ -518,6 +643,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     setEnrollments,
     setAttendance,
     setLessonExceptions,
+    setExams,
     role,
     ownTeacherId: ownTeacher?.id,
     defaultBranch,
@@ -540,6 +666,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     setEnrollments(data.enrollments)
     setAttendance(data.attendance)
     setLessonExceptions(data.lessonExceptions)
+    setExams(data.exams)
     setBranches(data.branches)
     setSearch('')
     setCustomerFilters(EMPTY_CUSTOMER_FILTERS)
@@ -556,6 +683,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     enrollments: visibleEnrollments,
     attendance: groupScoped ? attendance.filter((r) => visibleGroupIds.has(r.groupId)) : attendance,
     lessonExceptions: groupScoped ? lessonExceptions.filter((e) => visibleGroupIds.has(e.groupId)) : lessonExceptions,
+    exams: groupScoped ? exams.filter((e) => visibleGroupIds.has(e.groupId)) : exams,
     ownTeacher,
     branches: restrictedBranch ? branches.filter((b) => b.id === restrictedBranch) : branches,
     branchFilter: branchScope,
@@ -631,7 +759,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     ...edu,
     getGroup: (id) => (id ? groups.find((g) => g.id === id) : undefined),
     getTeacher: (id) => (id ? teachers.find((t) => t.id === id) : undefined),
-    exportData: () => ({ customers, transactions, courses, settings, teachers, groups, enrollments, attendance, lessonExceptions, branches }),
+    exportData: () => ({ customers, transactions, courses, settings, teachers, groups, enrollments, attendance, lessonExceptions, branches, exams }),
     debtContext: { groups: visibleGroups, enrollments: visibleEnrollments, settings: { prorateFirstMonth: settings.prorateFirstMonth, paymentDueDay: settings.paymentDueDay } },
     logReminders: (customerIds, channel) => {
       for (const id of customerIds) audit('reminder.sent', `${getCustomer(id)?.name ?? id} · ${channel}`, id)
@@ -706,6 +834,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
         unsavedRef.current = false
       }
       setSection(section)
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${section}`)
       setSidebarOpen(false)
     },
     setUnsavedChanges: (dirty) => {
@@ -761,16 +890,17 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
       toast.success(tr('"{0}" savatchaga o\'tkazildi', { 0: name }), undo(entry))
     },
     addTransaction: (data) => {
-      if (!allowed(data.type === 'income' ? 'payments.create' : 'payments.manage')) return
+      if (!allowed(data.type === 'income' ? 'payments.create' : 'payments.manage')) return false
       const branchId = transactionBranch(data)
       const created = { ...withCustomerName(cleanTransaction(data)), id: createId('t'), ...(branchId !== undefined ? { branchId } : {}) }
       setTransactions((list) => [created, ...list])
       audit('payment.create', txSummary(created), created.id)
       const receipt = created.type === 'income' ? { action: { label: tr('Chek'), onClick: () => setModal({ type: 'receipt', payload: { id: created.id } }) } } : undefined
       toast.success(tr('{0} qayd etildi: {1}', { 0: data.type === 'income' ? 'To\'lov' : 'Xarajat', 1: money(data.amount) }), receipt)
+      return true
     },
     updateTransaction: (id, patch) => {
-      if (!allowed('payments.manage')) return
+      if (!allowed('payments.manage')) return false
       const updatedAt = new Date().toISOString()
       const clean = withCustomerName(cleanTransaction(patch))
       setTransactions((list) =>
@@ -797,6 +927,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
         if (before) audit('payment.update', txSummary({ ...before, ...clean }), id)
         toast.success(tr('Tranzaksiya yangilandi'))
       }
+      return true
     },
     deleteTransaction: (id) => {
       if (!allowed('payments.manage')) return
@@ -881,6 +1012,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
       setEnrollments(empty.enrollments)
       setAttendance(empty.attendance)
       setLessonExceptions(empty.lessonExceptions)
+      setExams(empty.exams)
       setBranches(empty.branches)
       setBranchFilter('')
       setSearch('')
@@ -904,6 +1036,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
       setEnrollments([])
       setAttendance([])
       setLessonExceptions([])
+      setExams([])
       setSearch('')
       setCustomerFilters(EMPTY_CUSTOMER_FILTERS)
       setTransactionFilters(EMPTY_TRANSACTION_FILTERS)
@@ -921,6 +1054,14 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
       reportSave('all', combineResults([saved, setDemoMode(false)]))
       audit('data.import', `${data.customers.length} mijoz, ${data.transactions.length} tranzaksiya, ${data.courses.length} kurs`)
       if (saved.ok) toast.success(tr('Zaxira tiklandi: {0} mijoz, {1} tranzaksiya', { 0: data.customers.length, 1: data.transactions.length }))
+    },
+    unsyncedChanges: () => (cloud ? outboxSize(buildOutbox(synced.current, latest.current)) : 0),
+    discardUnsynced: () => {
+      if (!cloud?.outboxKey) return
+      saveOutbox(cloud.outboxKey, null)
+      outboxDirty.current = false
+      // Sahifa yopilayotganda (pagehide) qayta yozilmasin
+      synced.current = latest.current
     },
     tourOpen,
     startTour: () => {

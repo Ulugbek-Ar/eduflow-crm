@@ -22,6 +22,12 @@
   [headers.values]
     Cache-Control = "no-cache"
 
+# PWA: service worker har safar tekshiriladi (yangi versiya kechikmasin)
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
 # Content-Security-Policy: vercel.json dagi bilan bir xil bo'lishi kerak (test tekshiradi).
 # Inline skript yo'q (mavzu skripti public/theme-init.js da), shuning uchun script-src 'self' yetarli
 [[headers]]

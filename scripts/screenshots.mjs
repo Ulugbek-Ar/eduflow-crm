@@ -7,8 +7,9 @@
 //   npm run build && npm run screenshots
 //   node scripts/screenshots.mjs --url http://localhost:4174      # ishlab turgan serverdan
 //   node scripts/screenshots.mjs --only overview,finance           # faqat tanlanganlari
+//   node scripts/screenshots.mjs --lang ru                         # ruscha landing rasmlari (public/landing/ru/)
 import { spawn } from 'node:child_process'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,13 +19,18 @@ const { chromium } = require('@playwright/test')
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DOCS = path.join(root, 'docs')
-const LANDING = path.join(root, 'public', 'landing')
+const LANDING_ROOT = path.join(root, 'public', 'landing')
 const args = process.argv.slice(2)
 const option = (name) => {
   const i = args.indexOf(`--${name}`)
   return i >= 0 ? args[i + 1] : undefined
 }
 const only = option('only')?.split(',').map((s) => s.trim()).filter(Boolean)
+// Til: ruscha — faqat landing rasmlari (README uchun docs/ o'zbekcha qoladi), interfeys yorliqlari lug'atdan
+const LANG = option('lang') === 'ru' ? 'ru' : 'uz'
+const RU = LANG === 'ru' ? new Function(`return ${(await readFile(path.join(root, 'src', 'i18n', 'ru.ts'), 'utf8')).replace(/^[\s\S]*?=\s*\{/, '{')}`)() : {}
+const L = (text) => RU[text] ?? text
+const LANDING = LANG === 'ru' ? path.join(LANDING_ROOT, 'ru') : LANDING_ROOT
 const PORT = 4179
 const LIMITS = { 1440: 80 * 1024, 720: 28 * 1024, 390: 30 * 1024 }
 
@@ -62,24 +68,26 @@ async function newPage(browser, { width, height, theme }) {
     deviceScaleFactor: 1,
     isMobile: mobile,
     hasTouch: mobile,
-    locale: 'uz-UZ',
+    locale: LANG === 'ru' ? 'ru-RU' : 'uz-UZ',
     colorScheme: theme,
     reducedMotion: 'reduce',
     // Demo paneli va bildirishnomalarni yashirish uchun <style> qo'shiladi
     bypassCSP: true,
+    // Service worker keshi landing rasmlarini page.route dan o'tkazib yubormasin
+    serviceWorkers: 'block',
   })
-  await context.addInitScript(([t]) => {
+  await context.addInitScript(([t, lang]) => {
     try {
       if (!sessionStorage.getItem('__shots')) {
         localStorage.clear()
         localStorage.setItem('apex:theme', JSON.stringify(t))
-        localStorage.setItem('apex:lang', JSON.stringify('uz'))
+        localStorage.setItem('apex:lang', JSON.stringify(lang))
         sessionStorage.setItem('__shots', '1')
       }
     } catch {
       // saqlash yopiq — standart mavzu
     }
-  }, [theme])
+  }, [theme, LANG])
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -91,16 +99,16 @@ const CLEAN = '.demo-bar, .demo-banner, .toast-region { display: none !important
 
 async function openDemo(page, base) {
   await page.goto(`${base}/app?demo=1`)
-  await page.getByRole('button', { name: "O'tkazib yuborish" }).click({ timeout: 8000 }).catch(() => undefined)
+  await page.getByRole('button', { name: L("O'tkazib yuborish") }).click({ timeout: 8000 }).catch(() => undefined)
   await page.getByRole('heading', { level: 1 }).first().waitFor()
 }
 
 async function goTo(page, label) {
   if ((page.viewportSize()?.width ?? 1440) < 600) {
-    await page.getByRole('navigation', { name: 'Pastki menyu' }).getByRole('button', { name: 'Menyu' }).click()
+    await page.getByRole('navigation', { name: L('Pastki menyu') }).getByRole('button', { name: L('Menyu') }).click()
   }
-  await page.locator('.sidebar-nav').getByRole('button', { name: label, exact: true }).click()
-  await page.getByRole('heading', { level: 1, name: label }).waitFor()
+  await page.locator('.sidebar-nav').getByRole('button', { name: L(label), exact: true }).click()
+  await page.getByRole('heading', { level: 1, name: L(label) }).waitFor()
   await settle(page)
 }
 
@@ -162,6 +170,8 @@ async function save(file, buffer) {
 async function shoot(ctx, spec) {
   const { browser, encoder, base } = ctx
   if (only && !only.includes(spec.name)) return
+  // Ruscha: faqat landing rasmlari
+  if (LANG === 'ru' && !spec.landing) return
   const width = spec.width ?? 1440
   const { context, page, errors } = await newPage(browser, { width, height: width < 600 ? 844 : 900, theme: spec.theme })
   try {
@@ -180,7 +190,7 @@ async function shoot(ctx, spec) {
     }
     const png = await capture(page)
     const jpeg = await page.screenshot({ type: 'jpeg', quality: 80 })
-    if (spec.docs !== false) await save(path.join(DOCS, `${spec.name}.jpg`), jpeg)
+    if (spec.docs !== false && LANG === 'uz') await save(path.join(DOCS, `${spec.name}.jpg`), jpeg)
     if (spec.landing) {
       await save(path.join(LANDING, `${spec.landing}.jpg`), await page.screenshot({ type: 'jpeg', quality: 78 }))
       for (const w of width < 600 ? [390] : [720, 1440]) await save(path.join(LANDING, `${spec.landing}-${w}.webp`), await toWebp(encoder, png, w, LIMITS[w]))
@@ -196,7 +206,7 @@ async function shoot(ctx, spec) {
 const SHOTS = [
   { name: 'overview-light', theme: 'light', landing: 'overview' },
   { name: 'overview-dark', theme: 'dark' },
-  { name: 'kanban-light', theme: 'light', landing: 'customers', run: async (p) => (await goTo(p, 'Mijozlar va lidlar'), await p.getByRole('button', { name: 'Kanban' }).click(), await settle(p)) },
+  { name: 'kanban-light', theme: 'light', landing: 'customers', run: async (p) => (await goTo(p, 'Mijozlar va lidlar'), await p.getByRole('button', { name: L('Kanban') }).click(), await settle(p)) },
   { name: 'kanban-dark', theme: 'dark', run: async (p) => (await goTo(p, 'Mijozlar va lidlar'), await p.getByRole('button', { name: 'Kanban' }).click(), await settle(p)) },
   { name: 'groups-light', theme: 'light', run: (p) => goTo(p, 'Guruhlar') },
   {
@@ -205,9 +215,11 @@ const SHOTS = [
     landing: 'attendance',
     run: async (p) => {
       await goTo(p, 'Guruhlar')
-      await p.locator('table .link-btn').filter({ hasText: 'IELTS — kechki' }).click()
-      const drawer = p.getByRole('dialog', { name: 'IELTS — kechki' })
-      await drawer.getByRole('tab', { name: 'Davomat' }).click()
+      // Rus tilida demo guruh nomi ham ruscha (services/demo/russian.ts)
+      const groupName = LANG === 'ru' ? 'IELTS — вечерняя' : 'IELTS — kechki'
+      await p.locator('table .link-btn').filter({ hasText: groupName }).click()
+      const drawer = p.getByRole('dialog', { name: groupName })
+      await drawer.getByRole('tab', { name: L('Davomat') }).click()
       await drawer.locator('table.att-grid').waitFor()
       await settle(p)
     },

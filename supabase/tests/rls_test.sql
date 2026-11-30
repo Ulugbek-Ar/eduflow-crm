@@ -197,6 +197,34 @@ do $$ begin
 end $$;
 reset role;
 
+-- v13: imtihonlar — o'qituvchi faqat o'z guruhida; ball 0 … max oralig'ida; boshqa o'qituvchi ko'rmaydi
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1');
+do $$ begin
+  insert into public.exams (organization_id, id, group_id, title, date, max_score, scores)
+  values (public.current_org_id(), 'ex1', 'g1', 'Mock test 1', current_date, 9, '{"c1": 7.5}');
+  begin
+    insert into public.exams (organization_id, id, group_id, title, date, max_score) values (public.current_org_id(), 'ex2', 'g2', 'Soxta', current_date, 100);
+    raise exception 'FAIL: o''qituvchi A boshqa guruhga imtihon qo''shdi';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.exams set scores = '{"c1": 12}' where id = 'ex1';
+    raise exception 'FAIL: maksimumdan katta ball saqlandi';
+  exception when check_violation then null; end;
+  update public.exams set scores = '{"c1": 8}' where id = 'ex1';
+  if (select (scores->>'c1')::numeric from public.exams where id = 'ex1') <> 8 then raise exception 'FAIL: ball yangilanmadi'; end if;
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e2');
+do $$ begin
+  if (select count(*) from public.exams) <> 0 then raise exception 'FAIL: o''qituvchi B A ning imtihonini ko''rdi'; end if;
+  update public.exams set scores = '{}' where id = 'ex1';
+  delete from public.exams where id = 'ex1';
+end $$;
+reset role;
+do $$ begin
+  if (select scores from public.exams where id = 'ex1') <> '{"c1": 8}'::jsonb then raise exception 'FAIL: o''qituvchi B A ning imtihonini o''zgartirdi'; end if;
+end $$;
+
 -- O'qituvchi B: A ning guruhi va davomatini ko'rmaydi
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000e2');
 do $$ begin
@@ -547,6 +575,56 @@ do $$ begin
 end $$;
 reset role;
 
+-- 7f) Xavfsizlik (QA audit B-01 … B-03)
+-- B-01: boshqa markaz jurnaliga soxta yozuv — B administratori ham, kirmagan (anon) ham chaqira olmaydi
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  begin
+    perform public.write_audit(current_setting('test.org_a')::uuid, 'payment.delete', 'FORGED by B admin', null);
+    raise exception 'FAIL: B administratori A jurnaliga yozdi';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+set role anon;
+do $$ begin
+  begin
+    perform public.write_audit(current_setting('test.org_a')::uuid, 'payment.delete', 'FORGED by anon', null);
+    raise exception 'FAIL: anon jurnalga yozdi';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.has_permission('customers.view');
+    raise exception 'FAIL: anon ichki funksiyani chaqirdi';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  if exists (select 1 from public.audit_log where summary like 'FORGED%') then raise exception 'FAIL: soxta jurnal yozuvi bor'; end if;
+end $$;
+-- B-02: kassir Payme orqali kelgan to'lov summasini o'zgartira olmaydi; izohni — oladi
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e3');
+do $$ begin
+  begin
+    update public.transactions set amount = 1, provider = null where provider_ref = 'pm-1';
+    raise exception 'FAIL: kassir onlayn to''lov summasini o''zgartirdi';
+  exception when insufficient_privilege then null; end;
+  update public.transactions set note = 'Kassir izohi' where provider_ref = 'pm-1';
+  if (select note from public.transactions where provider_ref = 'pm-1') <> 'Kassir izohi' then raise exception 'FAIL: onlayn to''lov izohi saqlanmadi'; end if;
+  if (select amount from public.transactions where provider_ref = 'pm-1') <> 650000 then raise exception 'FAIL: summa o''zgargan'; end if;
+end $$;
+reset role;
+-- B-03: Yunusobod (f2) menejeri mijozni Chilonzorga (f1) o'tkaza olmaydi; ismini o'zgartira oladi
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e4');
+do $$ begin
+  begin
+    update public.customers set branch_id = 'f1' where id = 'c5';
+    raise exception 'FAIL: filial menejeri mijozni boshqa filialga o''tkazdi';
+  exception when insufficient_privilege then null; end;
+  update public.customers set name = 'Yunusobod lidi (tahrir)' where id = 'c5';
+  if (select name from public.customers where id = 'c5') <> 'Yunusobod lidi (tahrir)' then raise exception 'FAIL: filial menejeri o''z mijozini tahrirlay olmadi'; end if;
+end $$;
+reset role;
+
 -- Filiallar sinovi tugadi: A markazi yana sinov tarifida (8-bo'lim sinov muddati tugashini tekshiradi)
 update public.organizations set plan = 'trial' where id = current_setting('test.org_a')::uuid;
 
@@ -578,6 +656,179 @@ do $$ begin
   if (select settings ? 'hacked' from public.organizations where id = public.current_org_id()) then
     raise exception 'FAIL: muddati o''tgan markaz sozlamani o''zgartirdi';
   end if;
+end $$;
+reset role;
+-- N-1 (QA 2026-11): onlayn to'lov — id bo'yicha o'quvchi, bitta telefonda aka-uka, bo'lib yozish, bog'lanmagan to'lov, bekor qilish
+do $$
+declare
+  v_org uuid;
+  v_n int;
+  v public.payment_transactions;
+begin
+  insert into public.organizations (name) values ('Pay QA') returning id into v_org;
+  insert into public.courses (organization_id, id, name, type, duration_months, monthly_price) values (v_org, 'pk', 'Matematika', 'course', 0, 500000);
+  insert into public.groups (organization_id, id, name, course_id, days, start_time, end_time, capacity, start_date)
+  values (v_org, 'pg1', 'M-1', 'pk', '{mon}', '09:00', '10:00', 10, '2026-01-01'), (v_org, 'pg2', 'M-2', 'pk', '{tue}', '09:00', '10:00', 10, '2026-01-01');
+  insert into public.customers (organization_id, id, name, phone, course, status, source)
+  values (v_org, 'pa', 'Aka', '+998901110000', 'Matematika', 'paid', 'website'), (v_org, 'pb', 'Uka', '+998901110000', 'Matematika', 'paid', 'website');
+  insert into public.enrollments (organization_id, id, customer_id, group_id, start_date, status)
+  values (v_org, 'pe1', 'pa', 'pg1', '2026-09-01', 'active'), (v_org, 'pe2', 'pa', 'pg2', '2026-10-01', 'active');
+  -- id bo'yicha — aniq bitta; telefon bo'yicha — ikkalasi
+  if (select count(*) from public.pay_find_customers(v_org, 'pb', '901110000')) <> 1 then raise exception 'FAIL: id bo''yicha bitta o''quvchi kutilgan'; end if;
+  if (select count(*) from public.pay_find_customers(v_org, null, '901110000')) <> 2 then raise exception 'FAIL: telefon bo''yicha ikkala o''quvchi kutilgan'; end if;
+  -- Bo'lib yozish: 2 000 000 = pe1 1 500 000 + pe2 500 000
+  perform public.pay_tx_create(v_org, 'payme', 'split1', 'pa', 200000000, 1);
+  select * into v from public.pay_tx_perform(v_org, 'payme', 'split1', 2, 'Payme',
+    '[{"enrollment": "pe1", "amount": 1500000}, {"enrollment": "pe2", "amount": 500000}]'::jsonb);
+  if v.state <> 2 or cardinality(v.transaction_ids) <> 2 then raise exception 'FAIL: to''lov 2 qismga bo''linmadi'; end if;
+  if (select sum(amount) from public.transactions where organization_id = v_org and enrollment_id = 'pe1') <> 1500000 then raise exception 'FAIL: pe1 qismi'; end if;
+  -- Noto'g'ri bo'linma (summa mos emas yoki boshqa o'quvchining o'qishi) — eskicha bitta kirim
+  perform public.pay_tx_create(v_org, 'payme', 'bad', 'pb', 100000000, 3);
+  select * into v from public.pay_tx_perform(v_org, 'payme', 'bad', 4, 'Payme', '[{"enrollment": "pe1", "amount": 1000000}]'::jsonb);
+  if cardinality(v.transaction_ids) <> 1 or (select enrollment_id from public.transactions where id = v.transaction_id) is not null then
+    raise exception 'FAIL: begona o''qishga bo''linma qabul qilindi';
+  end if;
+  -- Bog'lanmagan: customer_id null — "Boshqa kirim", jurnalda payment.unassigned
+  perform public.pay_tx_create(v_org, 'click', 'amb', null, 65000000, 5);
+  select * into v from public.pay_tx_perform(v_org, 'click', 'amb', 6, 'Click');
+  if (select customer_id is not null or category <> 'other_income' from public.transactions where id = v.transaction_id) then raise exception 'FAIL: bog''lanmagan to''lov'; end if;
+  if not exists (select 1 from public.audit_log where organization_id = v_org and action = 'payment.unassigned') then raise exception 'FAIL: bog''lanmagan to''lov jurnalga yozilmadi'; end if;
+  -- Bekor qilish: bo'lingan to'lovning barcha kirimlari
+  perform public.pay_tx_cancel(v_org, 'payme', 'split1', 7, 5::smallint, 'Payme');
+  select count(*) into v_n from public.transactions where organization_id = v_org and provider_ref like 'split1%' and status = 'cancelled';
+  if v_n <> 2 then raise exception 'FAIL: bekor qilishda % ta kirim bekor bo''ldi (2 kutilgan)', v_n; end if;
+end $$;
+-- N-2: Payme test kaliti — kirim is_test
+do $$
+declare v_org uuid := (select id from public.organizations where name = 'Pay QA'); v public.payment_transactions;
+begin
+  perform public.pay_tx_create(v_org, 'payme', 'sandbox1', 'pa', 100000000, 10, '{}'::jsonb, true);
+  select * into v from public.pay_tx_perform(v_org, 'payme', 'sandbox1', 11, 'Payme');
+  if not v.is_test or exists (select 1 from public.transactions where organization_id = v_org and provider_ref like 'sandbox1%' and not is_test) then
+    raise exception 'FAIL: test kaliti bilan kelgan kirim is_test emas';
+  end if;
+  if exists (select 1 from public.transactions where organization_id = v_org and provider_ref like 'bad%' and is_test) then raise exception 'FAIL: oddiy to''lov is_test'; end if;
+end $$;
+-- B-02: Payme/Click kirimi — summa, sana, tur, provayder API orqali o'zgarmaydi; bog'lanmagan to'lovga o'quvchi biriktiriladi
+update public.organizations set status = 'active', plan = 'trial', trial_ends_at = now() + interval '1 day'
+where id = (select organization_id from public.profiles where id = '00000000-0000-0000-0000-00000000000a');
+insert into public.transactions (organization_id, id, type, amount, method, category, date, status, provider, provider_ref)
+select organization_id, 'tprov', 'income', 650000, 'card', 'other_income', now(), 'paid', 'payme', 'prov-1' from public.profiles where id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  begin
+    update public.transactions set amount = 1 where id = 'tprov';
+    raise exception 'FAIL: provayder to''lovi summasi o''zgardi';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.transactions set provider = null where id = 'tprov';
+    raise exception 'FAIL: provayder belgisi o''chirildi';
+  exception when insufficient_privilege then null; end;
+  update public.transactions set customer_id = 'c1', category = 'course_fee', note = 'qo''lda bog''landi' where id = 'tprov';
+  if (select customer_id from public.transactions where id = 'tprov') is distinct from 'c1' then raise exception 'FAIL: bog''lanmagan to''lovga o''quvchi biriktirilmadi'; end if;
+  begin
+    update public.transactions set customer_id = 'c2' where id = 'tprov';
+    raise exception 'FAIL: bog''langan provayder to''lovining o''quvchisi o''zgardi';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+-- B-01: write_audit — tashqaridan chaqirib bo'lmaydi (boshqa markaz jurnaliga soxta yozuv); anon ichki RPC'larni chaqira olmaydi
+select set_config('qa.org_a', :'org_a', false);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  begin
+    perform public.write_audit(current_setting('qa.org_a')::uuid, 'payment.delete', 'FORGED', null);
+    raise exception 'FAIL: write_audit boshqa markazga yozdi';
+  exception when insufficient_privilege then null; end;
+  perform public.log_event('auth.login', 'QA', null);
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  begin
+    perform public.write_audit(gen_random_uuid(), 'x', 'FORGED anon', null);
+    raise exception 'FAIL: anon write_audit chaqirdi';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.trash_move('customers', array['c1']);
+    raise exception 'FAIL: anon trash_move chaqirdi';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  if exists (select 1 from public.audit_log where summary like 'FORGED%') then raise exception 'FAIL: soxta jurnal yozuvi'; end if;
+  if not exists (select 1 from public.audit_log where action = 'auth.login' and summary = 'QA') then raise exception 'FAIL: log_event ishlamadi'; end if;
+end $$;
+-- B-03: filialga cheklangan xodim o'z filiali mijozini boshqa filialga o'tkaza olmaydi (guruhi orqali ko'rinsa ham)
+insert into public.customers (organization_id, id, name, phone, course, status, source, branch_id)
+values (current_setting('qa.org_a')::uuid, 'cbr', 'Filial o''quvchisi', '', '', 'paid', 'website', 'f2'),
+       (current_setting('qa.org_a')::uuid, 'cbr1', 'Boshqa filialdan', '', '', 'paid', 'website', 'f1');
+insert into public.enrollments (organization_id, id, customer_id, group_id, start_date, status)
+values (current_setting('qa.org_a')::uuid, 'ebr', 'cbr', 'g2', '2026-10-01', 'active'),
+       (current_setting('qa.org_a')::uuid, 'ebr1', 'cbr1', 'g2', '2026-10-01', 'active');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e4');
+do $$ begin
+  update public.customers set note = 'o''z filialida tahrir' where id = 'cbr';
+  if (select note from public.customers where id = 'cbr') is distinct from 'o''z filialida tahrir' then raise exception 'FAIL: o''z filiali mijozini tahrirlab bo''lmadi'; end if;
+  update public.customers set note = 'guruhi orqali' where id = 'cbr1';
+  if (select note from public.customers where id = 'cbr1') is distinct from 'guruhi orqali' then raise exception 'FAIL: filial guruhidagi boshqa filial o''quvchisi tahrirlanmadi'; end if;
+  begin
+    update public.customers set branch_id = 'f1' where id = 'cbr';
+    raise exception 'FAIL: filial xodimi mijozni boshqa filialga o''tkazdi';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+-- 7g) Kunlik zaxira: faqat o'z markazi va data.manage; jadval va yaratish funksiyasi xodimlarga yopiq
+select public.create_daily_backups() as backups_written \gset
+do $$ begin
+  if (select count(*) from public.org_backups) < 2 then raise exception 'FAIL: har markazga zaxira yozilmadi'; end if;
+  -- Ma'lumot o'zgarmagan — qayta yozilmaydi
+  if public.create_daily_backups() <> 0 then raise exception 'FAIL: o''zgarmagan ma''lumot qayta zaxiralandi'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$
+declare
+  v_id bigint;
+  v_data jsonb;
+begin
+  select id into v_id from public.list_backups() limit 1;
+  if v_id is null then raise exception 'FAIL: administrator o''z zaxirasini ko''rmadi'; end if;
+  if (select count(*) from public.list_backups()) <> 1 then raise exception 'FAIL: boshqa markaz zaxirasi ro''yxatda'; end if;
+  v_data := public.backup_data(v_id);
+  if jsonb_array_length(v_data->'customers') = 0 then raise exception 'FAIL: zaxirada mijozlar yo''q'; end if;
+  if jsonb_array_length(v_data->'exams') = 0 then raise exception 'FAIL: zaxirada imtihonlar yo''q'; end if;
+  if exists (select 1 from jsonb_array_elements(v_data->'customers') c where (c->>'organization_id')::uuid <> public.current_org_id()) then
+    raise exception 'FAIL: zaxirada boshqa markaz mijozi';
+  end if;
+  begin
+    perform 1 from public.org_backups;
+    raise exception 'FAIL: org_backups jadvali to''g''ridan-to''g''ri o''qildi';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.create_daily_backups();
+    raise exception 'FAIL: xodim create_daily_backups ni chaqirdi';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+-- B markaz administratori A zaxirasini id bo'yicha ololmaydi
+select id as a_backup from public.org_backups where organization_id = :'org_a' order by created_at desc limit 1 \gset
+select set_config('qa.a_backup', :'a_backup', false);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  begin
+    perform public.backup_data(current_setting('qa.a_backup')::bigint);
+    raise exception 'FAIL: boshqa markaz zaxirasi yuklab olindi';
+  exception when no_data_found then null; end;
+end $$;
+reset role;
+-- Kuzatuvchi (data.manage yo'q) ro'yxatni ham ko'rmaydi
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  begin
+    perform * from public.list_backups();
+    raise exception 'FAIL: kuzatuvchi zaxiralar ro''yxatini ko''rdi';
+  exception when insufficient_privilege then null; end;
 end $$;
 reset role;
 select 'RLS_OK' as result, :'imported' as imported;

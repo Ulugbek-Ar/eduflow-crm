@@ -27,9 +27,12 @@ import {
   rowToCustomer,
   rowToEnrollment,
   rowToException,
+  rowToExam,
+  examToRow,
   rowToGroup,
   rowToTeacher,
   rowToTransaction,
+  isLiveTransactionRow,
   teacherToRow,
   transactionToRow,
 } from './mappers'
@@ -300,7 +303,7 @@ export async function loadSnapshot(org: CloudOrg, role: Role = 'admin'): Promise
   const sb = getClient()
   const seesTeachers = role === 'admin' || role === 'cashier' || role === 'viewer' || role === 'teacher'
   const table = (name: string, order = 'id') => fetchAll((from, to) => sb.from(name).select('*', { count: 'exact' }).order(order).range(from, to))
-  const [customers, transactions, courses, teachers, groups, enrollments, attendance, exceptions, branches] = await Promise.all([
+  const [customers, transactions, courses, teachers, groups, enrollments, attendance, exceptions, exams, branches] = await Promise.all([
     role === 'teacher' ? fetchAll((from, to) => sb.rpc('teacher_roster').order('id').range(from, to)) : table('customers'),
     table('transactions'),
     table('courses'),
@@ -309,6 +312,8 @@ export async function loadSnapshot(org: CloudOrg, role: Role = 'admin'): Promise
     table('enrollments'),
     table('attendance'),
     table('lesson_exceptions'),
+    // Imtihonlar migratsiyasi qo'llanmagan bazada jadval yo'q — baholarsiz ishlayveradi
+    table('exams'),
     // Filiallar migratsiyasi qo'llanmagan bazada jadval yo'q — filialsiz ishlayveradi (xato pastda e'tiborsiz qoldiriladi)
     table('branches', 'created_at'),
   ])
@@ -327,7 +332,7 @@ export async function loadSnapshot(org: CloudOrg, role: Role = 'admin'): Promise
   return {
     data: {
       customers: active(customers.data).map(rowToCustomer),
-      transactions: active(transactions.data).map(rowToTransaction),
+      transactions: active(transactions.data).filter(isLiveTransactionRow).map(rowToTransaction),
       courses: active(courses.data).map(rowToCourse),
       settings: org.settings,
       teachers: active(teachers.data).map(rowToTeacher),
@@ -335,10 +340,51 @@ export async function loadSnapshot(org: CloudOrg, role: Role = 'admin'): Promise
       enrollments: active(enrollments.data).map(rowToEnrollment),
       attendance: ((attendance.data ?? []) as Row[]).map(rowToAttendance),
       lessonExceptions: ((exceptions.data ?? []) as Row[]).map(rowToException),
+      exams: exams.error ? [] : ((exams.data ?? []) as Row[]).map(rowToExam),
       branches: branches.error ? [] : ((branches.data ?? []) as Row[]).map(rowToBranch),
     },
     trash,
   }
+}
+
+// ===== Kunlik avtomatik zaxira (serverda, 7 kun) =====
+export interface CloudBackupInfo {
+  id: number
+  createdAt: string
+  sizeBytes: number
+  rows: number
+}
+
+export async function listBackups(): Promise<CloudBackupInfo[]> {
+  const { data, error } = await getClient().rpc('list_backups')
+  fail(error)
+  return ((data ?? []) as Row[]).map((r) => ({ id: Number(r.id), createdAt: String(r.created_at), sizeBytes: Number(r.size_bytes) || 0, rows: Number(r.rows) || 0 }))
+}
+
+// Server nusxasi (jadval qatorlari) -> ilova ma'lumoti (savatchadagilarsiz) — JSON zaxira fayli uchun
+export function backupToData(payload: unknown): StoredData {
+  const p = (typeof payload === 'object' && payload !== null ? payload : {}) as Record<string, unknown>
+  const rows = (key: string) => (Array.isArray(p[key]) ? (p[key] as Row[]) : [])
+  const active = (key: string) => rows(key).filter((r) => !r.deleted_at)
+  return {
+    customers: active('customers').map(rowToCustomer),
+    transactions: active('transactions').filter(isLiveTransactionRow).map(rowToTransaction),
+    courses: active('courses').map(rowToCourse),
+    settings: sanitizeSettings(p.settings),
+    teachers: active('teachers').map(rowToTeacher),
+    groups: active('groups').map(rowToGroup),
+    enrollments: active('enrollments').map(rowToEnrollment),
+    attendance: rows('attendance').map(rowToAttendance),
+    lessonExceptions: rows('lesson_exceptions').map(rowToException),
+    exams: rows('exams').map(rowToExam),
+    branches: rows('branches').map(rowToBranch),
+  }
+}
+
+export async function fetchBackup(id: number): Promise<StoredData> {
+  const { data, error } = await getClient().rpc('backup_data', { p_id: id })
+  fail(error)
+  return backupToData(data)
 }
 
 const UPSERT_CHUNK = 500
@@ -351,11 +397,79 @@ function chunks<T>(items: readonly T[], size: number): T[][] {
   return out
 }
 
+import { SyncConflictError } from './syncConflict'
+export { SyncConflictError }
+
+// ===== Realtime: boshqa xodimlar o'zgarishlari darhol =====
+// Jadval o'zgarishi (Supabase Realtime, RLS bo'yicha — faqat xodim ko'ra oladigan qatorlar) -> ilova ro'yxatiga.
+// removeId — o'chirilgan (savatchaga) yoki bekor qilingan yozuv; refresh — to'liq yangilash kerak (sozlamalar)
+export type RemoteChange = { key: ListKey; upsert: { id: string } } | { key: ListKey; removeId: string } | { refresh: true }
+
+const REALTIME_TABLES: ReadonlyArray<readonly [table: string, key: ListKey, map: (r: Row) => { id: string }, softDelete: boolean]> = [
+  ['customers', 'customers', rowToCustomer, true],
+  ['transactions', 'transactions', rowToTransaction, true],
+  ['courses', 'courses', rowToCourse, true],
+  ['teachers', 'teachers', rowToTeacher, true],
+  ['groups', 'groups', rowToGroup, true],
+  ['enrollments', 'enrollments', rowToEnrollment, true],
+  ['attendance', 'attendance', rowToAttendance, false],
+  ['lesson_exceptions', 'lessonExceptions', rowToException, false],
+  ['exams', 'exams', rowToExam, false],
+  ['branches', 'branches', rowToBranch, false],
+]
+
+// Qator -> o'zgarish (sof funksiya, testlanadi). Boshqa markaz qatori (DELETE'da filtr ishlamaydi) — null
+export function remoteChange(org: string, table: string, event: string, row: Row | null, old: Row | null): RemoteChange | null {
+  const spec = REALTIME_TABLES.find(([name]) => name === table)
+  if (!spec) return null
+  const [, key, map, softDelete] = spec
+  if (event === 'DELETE') {
+    if (!old || String(old.organization_id ?? '') !== org || old.id === undefined) return null
+    return { key, removeId: String(old.id) }
+  }
+  if (!row || String(row.organization_id ?? '') !== org) return null
+  if ((softDelete && row.deleted_at) || (table === 'transactions' && !isLiveTransactionRow(row))) return { key, removeId: String(row.id) }
+  return { key, upsert: map(row) }
+}
+
+// role — o'qituvchi mijozlar jadvalini ko'rmaydi (ro'yxati teacher_roster'dan) — mijoz o'zgarishlari tinglanmaydi
+// Realtime ishlamasa (eski server, tarmoq) — ilova odatdagi davriy yangilash bilan ishlayveradi
+export function subscribeOrgChanges(org: string, role: Role, onChange: (change: RemoteChange) => void): () => void {
+  try {
+    return subscribeChannel(org, role, onChange)
+  } catch {
+    return () => undefined
+  }
+}
+
+function subscribeChannel(org: string, role: Role, onChange: (change: RemoteChange) => void): () => void {
+  const sb = getClient()
+  const channel = sb.channel(`org-${org}`)
+  for (const [table] of REALTIME_TABLES) {
+    if (role === 'teacher' && (table === 'customers' || table === 'teachers')) continue
+    channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `organization_id=eq.${org}` }, (payload) => {
+      const change = remoteChange(org, table, payload.eventType, (payload.new ?? null) as Row | null, (payload.old ?? null) as Row | null)
+      if (change) onChange(change)
+    })
+  }
+  // Markaz sozlamalari yoki tarifi o'zgardi
+  channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'organizations', filter: `id=eq.${org}` }, () => onChange({ refresh: true }))
+  channel.subscribe()
+  return () => {
+    void sb.removeChannel(channel)
+  }
+}
+
+const versionMs = (value: unknown): number | null => (typeof value === 'string' && value ? Date.parse(value) : null)
+
 // Holat o'zgarishini serverga yuborish: yangi/o'zgarganlar — upsert, olib tashlanganlar — savatchaga (trash_move).
+// O'zgargan yozuv uchun avval serverdagi updated_at oxirgi ma'lum versiya bilan solishtiriladi (optimistik qulf).
 // Savatchada turgan id qayta paydo bo'lsa — tiklash (trash_restore)
 export class CloudSync {
   private trashed: Set<string>
   private org: string
+  // Serverdagi oxirgi ma'lum updated_at (o'z yozuvimizdan keyin trigger qo'ygan qiymat ham)
+  private versions = new Map<string, number | null>()
 
   constructor(org: string, trash: readonly TrashEntry[]) {
     this.org = org
@@ -367,15 +481,41 @@ export class CloudSync {
     this.trashed = new Set(trash.map((e) => `${e.kind}:${e.id}`))
   }
 
-  private async apply<T extends { id: string }>(kind: TrashKind, changes: Changes<T>, toRow: (item: T, org: string) => Row) {
+  private async serverVersions(table: string, ids: string[]): Promise<Map<string, number | null>> {
+    const result = new Map<string, number | null>()
+    for (const part of chunks(ids, DELETE_CHUNK)) {
+      const { data, error } = await getClient().from(table).select('id, updated_at').eq('organization_id', this.org).in('id', part)
+      fail(error)
+      for (const row of (data ?? []) as Row[]) result.set(String(row.id), versionMs(row.updated_at))
+    }
+    return result
+  }
+
+  private async apply<T extends { id: string; updatedAt?: string }>(kind: TrashKind, changes: Changes<T>, toRow: (item: T, org: string) => Row, prev: readonly T[] = []) {
     const sb = getClient()
     const table = TABLES[kind]
+    let conflicts: string[] = []
     if (changes.upserts.length) {
+      const before = new Map(prev.map((item) => [item.id, item]))
+      const updated = changes.upserts.filter((item) => before.has(item.id)).map((item) => item.id)
+      if (updated.length) {
+        const server = await this.serverVersions(table, updated)
+        conflicts = updated.filter((id) => {
+          if (!server.has(id)) return false
+          // Ma'lum versiya: oxirgi o'z yozuvimizdan keyingi server qiymati yoki serverdan olingan holat (refresh)
+          const current = server.get(id) ?? null
+          return current !== null && current !== this.versions.get(`${kind}:${id}`) && current !== versionMs(before.get(id)?.updatedAt)
+        })
+      }
+      const upserts = changes.upserts.filter((item) => !conflicts.includes(item.id))
       // Katta import (5000 qatorgacha) bitta so'rovga sig'masin: 500 tadan
-      for (let i = 0; i < changes.upserts.length; i += UPSERT_CHUNK) {
-        const { error } = await sb.from(table).upsert(changes.upserts.slice(i, i + UPSERT_CHUNK).map((item) => toRow(item, this.org)), { onConflict: 'organization_id,id' })
+      for (let i = 0; i < upserts.length; i += UPSERT_CHUNK) {
+        const { error } = await sb.from(table).upsert(upserts.slice(i, i + UPSERT_CHUNK).map((item) => toRow(item, this.org)), { onConflict: 'organization_id,id' })
         fail(error)
       }
+      // Yozilgandan keyingi server versiyasi (trigger updated_at ni o'zgartirgan bo'lishi mumkin)
+      const written = upserts.filter((item) => before.has(item.id)).map((item) => item.id)
+      if (written.length) for (const [id, version] of await this.serverVersions(table, written)) this.versions.set(`${kind}:${id}`, version)
       const restored = changes.upserts.filter((item) => this.trashed.has(`${kind}:${item.id}`)).map((item) => item.id)
       if (restored.length) {
         const { error: restoreError } = await sb.rpc('trash_restore', { p_table: table, p_ids: restored })
@@ -388,22 +528,23 @@ export class CloudSync {
       fail(error)
       for (const id of changes.removedIds) this.trashed.add(`${kind}:${id}`)
     }
+    if (conflicts.length) throw new SyncConflictError(conflicts)
   }
 
   customers(prev: StoredData['customers'], next: StoredData['customers']) {
-    return this.apply('customer', diffById(prev, next), customerToRow)
+    return this.apply('customer', diffById(prev, next), customerToRow, prev)
   }
 
   transactions(prev: StoredData['transactions'], next: StoredData['transactions']) {
-    return this.apply('transaction', diffById(prev, next), transactionToRow)
+    return this.apply('transaction', diffById(prev, next), transactionToRow, prev)
   }
 
   courses(prev: StoredData['courses'], next: StoredData['courses']) {
-    return this.apply('course', diffById(prev, next), courseToRow)
+    return this.apply('course', diffById(prev, next), courseToRow, prev)
   }
 
   // Savatchasiz jadvallar (davomat, bekor qilingan darslar): o'zgargani — upsert (noyob kalit bo'yicha), olib tashlangani — o'chiriladi
-  private async plain<T extends { id: string }>(table: 'attendance' | 'lesson_exceptions' | 'branches', changes: Changes<T>, toRow: (item: T, org: string) => Row, conflict: string) {
+  private async plain<T extends { id: string }>(table: 'attendance' | 'lesson_exceptions' | 'branches' | 'exams', changes: Changes<T>, toRow: (item: T, org: string) => Row, conflict: string) {
     const sb = getClient()
     for (const part of chunks(changes.upserts, UPSERT_CHUNK)) {
       const { error } = await sb.from(table).upsert(part.map((item) => toRow(item, this.org)), { onConflict: conflict })
@@ -426,7 +567,7 @@ export class CloudSync {
       .order('updated_at')
       .limit(500)
     fail(error)
-    return ((data ?? []) as Row[]).map(rowToTransaction)
+    return ((data ?? []) as Row[]).filter(isLiveTransactionRow).map(rowToTransaction)
   }
 
   // DashboardContext: istalgan ro'yxat o'zgarishi
@@ -439,16 +580,19 @@ export class CloudSync {
       case 'courses':
         return this.courses(prev as StoredData['courses'], next as StoredData['courses'])
       case 'teachers':
-        return this.apply('teacher', diffById(prev as StoredData['teachers'], next as StoredData['teachers']), teacherToRow)
+        return this.apply('teacher', diffById(prev as StoredData['teachers'], next as StoredData['teachers']), teacherToRow, prev as StoredData['teachers'])
       case 'groups':
-        return this.apply('group', diffById(prev as StoredData['groups'], next as StoredData['groups']), groupToRow)
+        return this.apply('group', diffById(prev as StoredData['groups'], next as StoredData['groups']), groupToRow, prev as StoredData['groups'])
       case 'enrollments':
-        return this.apply('enrollment', diffById(prev as StoredData['enrollments'], next as StoredData['enrollments']), enrollmentToRow)
+        return this.apply('enrollment', diffById(prev as StoredData['enrollments'], next as StoredData['enrollments']), enrollmentToRow, prev as StoredData['enrollments'])
       case 'attendance':
         return this.plain('attendance', diffById(prev as StoredData['attendance'], next as StoredData['attendance']), attendanceToRow, 'organization_id,group_id,customer_id,date')
       // Filial savatchaga tushmaydi: arxivlanadi yoki (ishlatilmagan bo'lsa) o'chiriladi
       case 'branches':
         return this.plain('branches', diffById(prev as StoredData['branches'], next as StoredData['branches']), branchToRow, 'organization_id,id')
+      // Imtihon (ballari bilan) — bitta qator; o'chirilsa butunlay
+      case 'exams':
+        return this.plain('exams', diffById(prev as StoredData['exams'], next as StoredData['exams']), examToRow, 'organization_id,id')
       default:
         return this.plain(
           'lesson_exceptions',
@@ -508,6 +652,14 @@ export async function listAudit(): Promise<AuditEntry[]> {
 export async function importBackup(data: StoredData): Promise<{ customers: number; transactions: number; courses: number; groups?: number; enrollments?: number }> {
   const { data: result, error } = await getClient().rpc('import_backup', { p_data: data })
   fail(error)
+  // v13: imtihonlar import_backup'dan keyin (guruhlar allaqachon serverda)
+  const org = (await loadOwnProfile())?.organizationId
+  if (org && data.exams.length) {
+    for (const part of chunks(data.exams, UPSERT_CHUNK)) {
+      const { error: examError } = await getClient().from('exams').upsert(part.map((e) => examToRow(e, org)), { onConflict: 'organization_id,id' })
+      fail(examError)
+    }
+  }
   return result as { customers: number; transactions: number; courses: number; groups?: number; enrollments?: number }
 }
 

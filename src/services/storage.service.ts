@@ -4,6 +4,9 @@ import type { Course } from '../types/course.types'
 import type { Teacher } from '../types/teacher.types'
 import type { Enrollment, Group } from '../types/group.types'
 import type { AttendanceRecord, LessonException } from '../types/attendance.types'
+import type { Exam } from '../types/exam.types'
+import { decodeAttendance, encodeAttendance, isCompactAttendance } from './attendanceCodec'
+import { decodeTable, encodeTable, isCompactTable } from './tableCodec'
 import type { Branch } from '../types/branch.types'
 import type { Customer, CustomerStatus, LegacyCustomerStatus } from '../types/customer.types'
 import type { Settings } from '../types/dashboard.types'
@@ -15,6 +18,7 @@ import {
   isCustomer,
   isEnrollment,
   isGroup,
+  isExam,
   isLessonException,
   isRecord,
   isTeacher,
@@ -26,7 +30,8 @@ import { APP_NAME, BACKUP_APP_ID } from '../constants/app'
 
 export const STORAGE_KEYS = {
   customers: 'apex:customers',
-  transactions: 'apex:transactions',
+  // v1.2.6: ixcham format (tableCodec) — yangi kalit; eski 'apex:transactions' o'qiladi va birlashtiriladi
+  transactions: 'apex:transactions-c',
   settings: 'apex:settings',
   courses: 'apex:courses',
   seeded: 'apex:seeded',
@@ -37,8 +42,11 @@ export const STORAGE_KEYS = {
   teachers: 'apex:teachers',
   groups: 'apex:groups',
   enrollments: 'apex:enrollments',
-  attendance: 'apex:attendance',
+  // v1.2.5: ixcham format (attendanceCodec) — yangi kalit; eski 'apex:attendance' o'qiladi va birlashtiriladi
+  attendance: 'apex:attendance-c',
   lessonExceptions: 'apex:lesson-exceptions',
+  // v13: imtihonlar va baholar
+  exams: 'apex:exams',
   // v12: filiallar
   branches: 'apex:branches',
   // v10 -> v11 migratsiyasidan oldin avtomatik olingan JSON zaxira (Sozlamalar -> Ma'lumotlar'dan yuklab olinadi)
@@ -59,7 +67,8 @@ type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS]
 // v11 — o'qituvchilar, guruhlar, enrollment, davomat; "To'lov qildi" o'quvchilari kurs bo'yicha "1-guruh"ga yoziladi,
 //       Course.activeGroups olib tashlanadi (guruhlardan hisoblanadi); tranzaksiyada enrollmentId, teacherId, period;
 // v12 — filiallar (apex:branches); guruh, mijoz va tranzaksiyada ixtiyoriy branchId (eski ma'lumot o'zgarmaydi)
-export const SCHEMA_VERSION = 12
+// v13 — imtihonlar va baholar (apex:exams); eski ma'lumotda bo'sh ro'yxat
+export const SCHEMA_VERSION = 13
 
 export interface StoredData {
   customers: Customer[]
@@ -72,11 +81,12 @@ export interface StoredData {
   attendance: AttendanceRecord[]
   lessonExceptions: LessonException[]
   branches: Branch[]
+  exams: Exam[]
 }
 
 // StoredData'dagi ro'yxat kalitlari (sozlamalardan tashqari) — saqlash, sinxron va tablar orasida bir xil tartibda.
 // Filiallar birinchi: bulutda guruh, mijoz va to'lov filialga tashqi kalit bilan bog'langan
-export const LIST_KEYS = ['branches', 'customers', 'transactions', 'courses', 'teachers', 'groups', 'enrollments', 'attendance', 'lessonExceptions'] as const
+export const LIST_KEYS = ['branches', 'customers', 'transactions', 'courses', 'teachers', 'groups', 'enrollments', 'attendance', 'lessonExceptions', 'exams'] as const
 export type ListKey = (typeof LIST_KEYS)[number]
 
 export interface LoadResult {
@@ -149,13 +159,48 @@ export function clearDemoStorage(): void {
 
 // ===== Past darajadagi o'qish/yozish =====
 
+// Eski kalitlar (odatiy JSON ro'yxat). Yangi versiya o'qiydi, birlashtiradi va ixcham kalitga yozgach o'chiradi.
+// Alohida kalit sababi: eski versiyaga qaytilsa ham (rollback) ixcham ma'lumot "buzuq" deb o'chirib yuborilmaydi
+export const LEGACY_ATTENDANCE_KEY = 'apex:attendance'
+export const LEGACY_TRANSACTIONS_KEY = 'apex:transactions'
+
+// Ixcham kalit -> eski kalit, kodlovchi va yozuvning "o'xshashlik" kaliti (ikkala kalitda bo'lsa — eskisi olinadi:
+// u eski versiyada keyinroq o'zgartirilgan)
+const COMPACT: Record<string, { legacy: string; encode: (list: unknown[]) => unknown; identity: (item: Record<string, unknown>) => string }> = {
+  [STORAGE_KEYS.attendance]: { legacy: LEGACY_ATTENDANCE_KEY, encode: encodeAttendance, identity: (a) => `${String(a.groupId)}|${String(a.customerId)}|${String(a.date)}` },
+  [STORAGE_KEYS.transactions]: { legacy: LEGACY_TRANSACTIONS_KEY, encode: encodeTable, identity: (t) => String(t.id) },
+}
+
 export function readJson(key: string): unknown {
   try {
     const raw = localStorage.getItem(physicalKey(key))
-    return raw === null ? undefined : (JSON.parse(raw) as unknown)
+    if (raw === null) return undefined
+    const value = JSON.parse(raw) as unknown
+    if (isCompactAttendance(value)) return decodeAttendance(value)
+    return isCompactTable(value) ? decodeTable(value) : value
   } catch {
     return undefined
   }
+}
+
+function hasLegacyKeys(): boolean {
+  try {
+    return Object.values(COMPACT).some((spec) => localStorage.getItem(physicalKey(spec.legacy)) !== null)
+  } catch {
+    return false
+  }
+}
+
+// Ixcham kalit + eski kalitda qolgan yozuvlar (rollback'dan keyin): bir xil yozuv bo'lsa — eski kalitdagisi
+function readCompact(key: string): unknown {
+  const spec = COMPACT[key]
+  const current = readJson(key)
+  const legacy = readJson(spec.legacy)
+  if (!Array.isArray(legacy)) return current
+  if (!Array.isArray(current)) return legacy
+  const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+  const fromLegacy = new Set(legacy.filter(isRecord).map(spec.identity))
+  return [...current.filter((item) => !isRecord(item) || !fromLegacy.has(spec.identity(item))), ...legacy]
 }
 
 export function getItem<T>(key: StorageKey, fallback: T, guard: (value: unknown) => value is T): T {
@@ -177,13 +222,16 @@ export function isQuotaError(error: unknown): boolean {
 
 export function setItem<T>(key: string, value: T): SaveResult {
   try {
-    const serialized = JSON.stringify(value)
+    const compact = COMPACT[key]
+    const serialized = JSON.stringify(compact && Array.isArray(value) ? compact.encode(value) : value)
     const target = physicalKey(key)
     // Bir xil qiymatni qayta yozmaslik boshqa tablar bilan cheksiz sinxron aylanishining oldini oladi
     if (localStorage.getItem(target) !== serialized) {
       localStorage.setItem(target, serialized)
       notifyStorageChanged()
     }
+    // Ixcham kalitga yozildi — eski kalit endi kerak emas (joy bo'shaydi)
+    if (compact) localStorage.removeItem(physicalKey(compact.legacy))
     return SAVED
   } catch (error) {
     // Ilova xotiradagi holat bilan ishlashda davom etadi, lekin chaqiruvchi foydalanuvchini ogohlantirishi kerak
@@ -498,6 +546,7 @@ export interface RawData {
   enrollments?: unknown
   attendance?: unknown
   lessonExceptions?: unknown
+  exams?: unknown
   branches?: unknown
 }
 
@@ -523,6 +572,8 @@ export function normalizeData(raw: RawData, fromVersion: number = SCHEMA_VERSION
   let enrollments = keepValid(list(raw.enrollments), isEnrollment)
   const attendance = uniqueAttendance(keepValid(list(raw.attendance), isAttendanceRecord))
   const lessonExceptions = uniqueExceptions(keepValid(list(raw.lessonExceptions), isLessonException))
+  // v13: imtihonlar (bo'lmasa — bo'sh). Faqat mavjud guruhlarniki
+  const exams = keepValid(list(raw.exams), isExam)
   // v10 -> v11: guruhlar hali yo'q bo'lsa — o'quvchilar kurs bo'yicha guruhlarga yoziladi
   if (fromVersion < 11 && !Array.isArray(raw.groups)) {
     const migrated = migrateStudentsToGroups(customers, courses, groups, enrollments)
@@ -531,7 +582,7 @@ export function normalizeData(raw: RawData, fromVersion: number = SCHEMA_VERSION
   }
   const invalid = (rawList: unknown, kept: readonly unknown[]) => (Array.isArray(rawList) ? Math.max(0, rawList.length - kept.length) : 0)
   return {
-    data: { customers, transactions, courses, settings, teachers, groups, enrollments, attendance, lessonExceptions, branches },
+    data: { customers, transactions, courses, settings, teachers, groups, enrollments, attendance, lessonExceptions, branches, exams },
     dropped:
       rawCustomers.length -
       customers.length +
@@ -541,6 +592,7 @@ export function normalizeData(raw: RawData, fromVersion: number = SCHEMA_VERSION
       (fromVersion < 11 ? 0 : invalid(raw.groups, groups) + invalid(raw.enrollments, enrollments)) +
       invalid(raw.attendance, attendance) +
       invalid(raw.lessonExceptions, lessonExceptions) +
+      invalid(raw.exams, exams) +
       invalid(raw.branches, branches),
   }
 }
@@ -569,6 +621,7 @@ export function createEmptyData(): StoredData {
     attendance: [],
     lessonExceptions: [],
     branches: [],
+    exams: [],
   }
 }
 
@@ -576,14 +629,15 @@ export function createEmptyData(): StoredData {
 function readRaw(): RawData {
   return {
     customers: readJson(STORAGE_KEYS.customers),
-    transactions: readJson(STORAGE_KEYS.transactions),
+    transactions: readCompact(STORAGE_KEYS.transactions),
     settings: readJson(STORAGE_KEYS.settings),
     courses: readJson(STORAGE_KEYS.courses),
     teachers: readJson(STORAGE_KEYS.teachers),
     groups: readJson(STORAGE_KEYS.groups),
     enrollments: readJson(STORAGE_KEYS.enrollments),
-    attendance: readJson(STORAGE_KEYS.attendance),
+    attendance: readCompact(STORAGE_KEYS.attendance),
     lessonExceptions: readJson(STORAGE_KEYS.lessonExceptions),
+    exams: readJson(STORAGE_KEYS.exams),
     branches: readJson(STORAGE_KEYS.branches),
   }
 }
@@ -646,7 +700,8 @@ export function loadData(): LoadResult {
   }
   const stored = readStored(fromVersion)
   const result: LoadResult = backupError ? { ...stored, backupError } : stored
-  if (version !== SCHEMA_VERSION || result.dropped > 0) {
+  // Eski (siqilmagan) kalitlar bor — darhol ixcham kalitlarga ko'chiriladi (joy bo'shaydi)
+  if (version !== SCHEMA_VERSION || result.dropped > 0 || hasLegacyKeys()) {
     const saved = saveAll(result.data)
     if (!saved.ok) return { ...result, saveError: saved.reason }
   }
@@ -698,6 +753,7 @@ export function parseBackup(text: string): BackupParseResult {
       attendance: json.attendance,
       lessonExceptions: json.lessonExceptions,
       branches: json.branches,
+      exams: json.exams,
     },
     fromVersion,
   )

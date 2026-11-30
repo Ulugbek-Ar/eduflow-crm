@@ -5,13 +5,14 @@ import type { IconName } from '../constants/navigation'
 import { BrandMark } from '../components/ui/BrandMark'
 import { PLANS, TRIAL_DAYS } from '../constants/plans'
 import { contactLinks, DEMO_ONLY, hasSupportContacts, MAIN_SITE_URL } from '../constants/support'
-import { tr } from '../i18n'
+import { getLang, tr } from '../i18n'
 import { routeHref } from '../router'
 import { formatNumber } from '../utils/format'
 import { LanguageSwitch } from '../components/ui/LanguageSwitch'
 import { landingCtas } from './apply'
 import type { CtaAction } from './apply'
 import './landing.css'
+import { cloudConfig } from '../data/config'
 
 const ApplyModal = lazy(() => import('./ApplyModal').then((m) => ({ default: m.ApplyModal })))
 
@@ -40,11 +41,13 @@ const HERO_SIZES = '(max-width: 860px) calc(100vw - 32px), 620px'
 const SHOT_SIZES = '(max-width: 860px) calc(100vw - 32px), 460px'
 
 function Shot(props: { name: string; widths: number[]; width: number; height: number; alt: string; sizes: string; priority?: boolean }) {
+  // Ruscha landing — ruscha interfeys rasmlari (public/landing/ru, `npm run screenshots -- --lang ru`)
+  const name = getLang() === 'ru' ? `ru/${props.name}` : props.name
   return (
     <picture>
-      <source type="image/webp" srcSet={props.widths.map((w) => `${asset(`${props.name}-${w}.webp`)} ${w}w`).join(', ')} sizes={props.sizes} />
+      <source type="image/webp" srcSet={props.widths.map((w) => `${asset(`${name}-${w}.webp`)} ${w}w`).join(', ')} sizes={props.sizes} />
       <img
-        src={asset(`${props.name}.jpg`)}
+        src={asset(`${name}.jpg`)}
         width={props.width}
         height={props.height}
         alt={props.alt}
@@ -153,7 +156,7 @@ export function LandingPage() {
   const contacts = contactLinks()
   const trialLabel = tr('{0} kun bepul sinash', { 0: TRIAL_DAYS })
   const ctas = landingCtas(
-    { demoOnly: DEMO_ONLY, mainSiteUrl: MAIN_SITE_URL, hasContacts: hasSupportContacts(), appHref: routeHref('app'), demoHref: routeHref('app', '?demo=1') },
+    { demoOnly: DEMO_ONLY, mainSiteUrl: MAIN_SITE_URL, hasContacts: hasSupportContacts(), appHref: routeHref('app'), demoHref: routeHref('app', '?demo=1'), cloud: cloudConfig() !== null },
     trialLabel,
   )
   const openApply = () => setApplyOpen(true)

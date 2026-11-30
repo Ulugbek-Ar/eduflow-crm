@@ -44,9 +44,9 @@ export function formatKilobytes(bytes: number): string {
 export function formatCompact(value: number): string {
   const abs = Math.abs(value)
   const sign = value < 0 ? '−' : ''
-  if (abs >= 1_000_000_000) return `${sign}${formatDecimal(abs / 1_000_000_000)} mlrd`
-  if (abs >= 1_000_000) return `${sign}${formatDecimal(abs / 1_000_000)} mln`
-  if (abs >= 1_000) return `${sign}${Math.round(abs / 1_000)} ming`
+  if (abs >= 1_000_000_000) return `${sign}${formatDecimal(abs / 1_000_000_000)} ${tr('mlrd')}`
+  if (abs >= 1_000_000) return `${sign}${formatDecimal(abs / 1_000_000)} ${tr('mln')}`
+  if (abs >= 1_000) return `${sign}${Math.round(abs / 1_000)} ${tr('ming')}`
   return `${sign}${abs}`
 }
 

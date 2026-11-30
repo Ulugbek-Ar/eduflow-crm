@@ -38,4 +38,10 @@ describe('deploy xavfsizlik sarlavhalari', () => {
     for (const tag of scripts) expect(tag).toMatch(/\bsrc="/)
     expect(read('index.html')).not.toMatch(/\son[a-z]+="/)
   })
+
+  it('PWA: sw.js keshlanmaydi (yangi versiya darhol ko\'rinadi)', () => {
+    const config = JSON.parse(read('vercel.json')) as { headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }> }
+    expect(config.headers.find((r) => r.source === '/sw.js')?.headers).toContainEqual({ key: 'Cache-Control', value: 'no-cache' })
+    expect(read('netlify.toml')).toMatch(/for = "\/sw\.js"\n\s+\[headers\.values\]\n\s+Cache-Control = "no-cache"/)
+  })
 })

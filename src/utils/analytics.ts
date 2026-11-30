@@ -4,6 +4,7 @@ import type { DateRange } from '../types/dashboard.types'
 import type { Transaction } from '../types/finance.types'
 import type { Enrollment } from '../types/group.types'
 import { activeStudentsOn, dayString } from './groups'
+import { tr } from '../i18n'
 
 export interface Period {
   start: Date
@@ -212,6 +213,8 @@ export function overviewKpis(
 // ===== Grafik uchun guruhlash =====
 
 export const MONTHS_SHORT = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyun', 'Iyul', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek']
+// Tanlangan tilda (rus interfeysida — «Ноя»)
+const monthShort = (month: number) => tr(MONTHS_SHORT[month])
 
 export interface Bucket {
   key: string
@@ -242,8 +245,8 @@ export function groupByMonth(transactions: readonly Transaction[], count = 6, no
     const end = endOfDay(new Date(start.getFullYear(), start.getMonth() + 1, 0))
     return {
       key: `${start.getFullYear()}-${start.getMonth() + 1}`,
-      label: MONTHS_SHORT[start.getMonth()],
-      longLabel: `${MONTHS_SHORT[start.getMonth()]} ${start.getFullYear()}`,
+      label: monthShort(start.getMonth()),
+      longLabel: `${monthShort(start.getMonth())} ${start.getFullYear()}`,
       start,
       end,
       income: 0,
@@ -260,11 +263,11 @@ export function groupByWeek(transactions: readonly Transaction[], count = 8, now
   const buckets = Array.from({ length: count }, (_, i): Bucket => {
     const start = shiftDays(monday, -7 * (count - 1 - i))
     const end = endOfDay(shiftDays(start, 6))
-    const startLabel = `${start.getDate()} ${MONTHS_SHORT[start.getMonth()]}`
+    const startLabel = `${start.getDate()} ${monthShort(start.getMonth())}`
     return {
       key: toKey(start),
       label: startLabel,
-      longLabel: `${startLabel} – ${end.getDate()} ${MONTHS_SHORT[end.getMonth()]}`,
+      longLabel: `${startLabel} – ${end.getDate()} ${monthShort(end.getMonth())}`,
       start,
       end,
       income: 0,

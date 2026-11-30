@@ -12,6 +12,7 @@ import type { Course } from '../types/course.types'
 import type { Customer } from '../types/customer.types'
 import type { Settings } from '../types/dashboard.types'
 import type { Enrollment, EnrollmentInput, Group, GroupInput } from '../types/group.types'
+import type { Exam, ExamInput } from '../types/exam.types'
 import type { Teacher, TeacherInput } from '../types/teacher.types'
 import type { Role } from '../types/user.types'
 import { createId } from '../utils/format'
@@ -25,6 +26,7 @@ export interface EduState {
   enrollments: Enrollment[]
   attendance: AttendanceRecord[]
   lessonExceptions: LessonException[]
+  exams: Exam[]
   settings: Settings
 }
 
@@ -35,6 +37,7 @@ export interface EduDeps extends EduState {
   setEnrollments: Dispatch<SetStateAction<Enrollment[]>>
   setAttendance: Dispatch<SetStateAction<AttendanceRecord[]>>
   setLessonExceptions: Dispatch<SetStateAction<LessonException[]>>
+  setExams: Dispatch<SetStateAction<Exam[]>>
   role: Role
   // O'qituvchi sifatida kirgan bo'lsa — uning o'qituvchi yozuvi id'si
   ownTeacherId?: string
@@ -340,6 +343,60 @@ export function createEduActions(d: EduDeps) {
       d.toast.success(tr('{0} kungi dars bekor qilindi', { 0: date }), {
         action: { label: tr('Bekor qilish'), onClick: () => d.setLessonExceptions((list) => list.filter((e) => e.id !== exception.id)) },
       })
+    },
+
+    // ===== Imtihonlar va baholar (v13) =====
+    // Kim: davomat belgilay oladiganlar (o'qituvchi — faqat o'z guruhida). Kelajakdagi imtihon ham rejalashtiriladi
+    canGrade(groupId: string): boolean {
+      return d.can('attendance.mark') && ownsGroup(groupId)
+    },
+
+    addExam(input: ExamInput): Exam | null {
+      if (!d.allowed('attendance.mark') || !ownsGroup(input.groupId)) return null
+      const title = input.title.trim()
+      if (!title || !(input.maxScore > 0)) return null
+      const stamp = nowIso()
+      const exam: Exam = { id: createId('ex'), groupId: input.groupId, title, date: input.date, maxScore: input.maxScore, scores: {}, createdAt: stamp, updatedAt: stamp }
+      d.setExams((list) => [...list, exam])
+      d.audit('exam.save', `${groupName(input.groupId)} · ${title} · ${input.date}`, exam.id)
+      d.toast.success(tr('Imtihon qo\'shildi: {0}', { 0: title }))
+      return exam
+    },
+
+    updateExam(id: string, patch: Partial<ExamInput>) {
+      const exam = d.exams.find((e) => e.id === id)
+      if (!exam || !d.allowed('attendance.mark') || !ownsGroup(exam.groupId)) return
+      const next = { ...exam, ...patch, title: (patch.title ?? exam.title).trim() || exam.title, updatedAt: nowIso() }
+      // Eng yuqori ball kamaysa — undan oshgan ballar unga tenglashtiriladi
+      next.scores = Object.fromEntries(Object.entries(exam.scores).map(([cid, s]) => [cid, Math.min(s, next.maxScore)]))
+      d.setExams((list) => list.map((e) => (e.id === id ? next : e)))
+      d.audit('exam.save', `${groupName(exam.groupId)} · ${next.title} · ${next.date}`, id)
+    },
+
+    removeExam(id: string) {
+      const exam = d.exams.find((e) => e.id === id)
+      if (!exam || !d.allowed('attendance.mark') || !ownsGroup(exam.groupId)) return
+      d.setExams((list) => list.filter((e) => e.id !== id))
+      d.audit('exam.delete', `${groupName(exam.groupId)} · ${exam.title}`, id)
+      d.toast.success(tr('"{0}" o\'chirildi', { 0: exam.title }), {
+        action: { label: tr('Bekor qilish'), onClick: () => d.setExams((list) => (list.some((e) => e.id === id) ? list : [...list, exam])) },
+      })
+    },
+
+    // score: null — baho olib tashlanadi. Noto'g'ri qiymat (manfiy, maksimumdan katta) — rad
+    setGrade(examId: string, customerId: string, score: number | null): boolean {
+      const exam = d.exams.find((e) => e.id === examId)
+      if (!exam || !d.allowed('attendance.mark') || !ownsGroup(exam.groupId)) return false
+      if (score !== null && !(Number.isFinite(score) && score >= 0 && score <= exam.maxScore)) {
+        d.toast.error(tr('Ball 0 dan {0} gacha bo\'lishi kerak', { 0: exam.maxScore }))
+        return false
+      }
+      const scores = { ...exam.scores }
+      if (score === null) delete scores[customerId]
+      else scores[customerId] = Math.round(score * 10) / 10
+      d.setExams((list) => list.map((e) => (e.id === examId ? { ...e, scores, updatedAt: nowIso() } : e)))
+      d.audit('grade.set', `${customerName(customerId)} · ${exam.title}: ${score ?? '—'}/${exam.maxScore}`, examId)
+      return true
     },
 
     restoreLesson(id: string) {

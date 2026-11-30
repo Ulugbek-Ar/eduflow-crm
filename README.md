@@ -1,6 +1,6 @@
 # EduFlow CRM
 
-[![CI](https://github.com/Ulugbek-Ar/eduflow-crm/actions/workflows/ci.yml/badge.svg)](https://github.com/Ulugbek-Ar/eduflow-crm/actions/workflows/ci.yml) · versiya 1.2.3 · ma'lumot sxemasi v12 · [o'zgarishlar](CHANGELOG.md)
+[![CI](https://github.com/Ulugbek-Ar/eduflow-crm/actions/workflows/ci.yml/badge.svg)](https://github.com/Ulugbek-Ar/eduflow-crm/actions/workflows/ci.yml) · versiya 1.2.4 · ma'lumot sxemasi v12 · [o'zgarishlar](CHANGELOG.md)
 
 **O'quv markazlari uchun CRM.** Lidlar va mijozlar, guruhlar va dars jadvali, davomat, to'lovlar va kassa, qarzdorlar va
 to'lov eslatmalari, o'qituvchilar va maosh, Excel/CSV'dan import, hisobotlar, xodimlar va rollar, filiallar — bitta brauzer
@@ -56,6 +56,16 @@ Standart parol yo'q: birinchi ochilishda **sozlash ustasi** markaz nomi va admin
 - **To'lov cheki** (80 mm termoprinter va A4) va mijoz kartasini chop etish.
 - Formalar: telefon maskasi, takroriy raqamni ogohlantirish, tugallanmagan forma qoralama sifatida saqlanadi.
 - Internet uzilsa — ogohlantirish chizig'i; yangi versiya bo'lagi yuklanmasa — qayta urinish va tushunarli xabar.
+
+## Baholar, realtime, kunlik zaxira va o'rnatiladigan ilova (v1.3)
+
+| Imkoniyat | Nima qiladi | Qayerda | Rejim |
+| --- | --- | --- | --- |
+| **Imtihonlar va baholar** | Guruh imtihonlari (nomi, sanasi, eng yuqori ball), har o'quvchiga ball, o'quvchi va guruh o'rtachasi (foizda, har imtihon teng og'irlikda); o'qituvchi — faqat o'z guruhida; ota-onalar botida "📊 Baholar" | Guruh kartasi → "Baholar"; o'quvchi kartasida o'rtacha baho | ikkalasi |
+| **Realtime** | Boshqa xodim o'zgarishi darhol ko'rinadi (Supabase Realtime, RLS bo'yicha); ulanmasa — 1,5 daqiqalik yangilash | avtomatik | bulut |
+| **Kunlik avtomatik zaxira** | Har kecha serverda nusxa, 7 kun; administrator JSON faylni yuklab oladi va "Zaxiradan tiklash" bilan qaytaradi | Sozlamalar → Ma'lumotlar | bulut |
+| **O'rnatiladigan ilova (PWA)** | Telefon yoki kompyuterga ilova sifatida; kod keshda — internetsiz ham ochiladi (lokal rejim to'liq ishlaydi) | Profil menyusi → "Ilovani o'rnatish" | ikkalasi |
+| **Internetsiz o'zgarishlar** | Bulutda serverga yetmagan o'zgarishlar brauzerda saqlanadi, keyingi kirishda yuboriladi; chiqishda ogohlantiradi | avtomatik | bulut |
 
 ## Onlayn to'lov, SMS, ota-onalar boti va filiallar (v1.2)
 
@@ -357,7 +367,7 @@ yuklanadi). Til Sozlamalar → Ko'rinish'da yoki landing'da almashtiriladi va `a
 
 ## Sifat: testlar va Lighthouse
 
-- **Unit va komponent testlari** (Vitest + Testing Library): 614 ta test, 96 fayl — `npm run test`. Formulalar (qarz, maosh,
+- **Unit va komponent testlari** (Vitest + Testing Library): 695 ta test, 108 fayl — `npm run test`. Formulalar (qarz, maosh,
   davomat, jadval), migratsiya, CSV/XLSX parser (xlsx fixture test ichida yasaladi), ruxsatlar jadvali va SQL
   `has_permission()` mosligi, tarjimalar to'liqligi; v1.2: Payme/Click protokoli (imzo, holatlar, xato kodlari), Eskiz
   mijozi, bot buyruqlari va ulash kodi, xabarlar navbati, server qarz hisobi ilova bilan bir xilligi, filiallar.
@@ -598,7 +608,8 @@ faqat-o'qish rejimi serverda tekshiriladi, jurnal server triggerlari bilan yozil
 
 - Lokal rejimda ma'lumotlar bitta brauzerga bog'langan. `localStorage` hajmi taxminan 5 MB bilan cheklangan
   (aniq limit brauzerga bog'liq, band joy ko'rsatkichi taxminiy). Xotira to'lsa, yangi o'zgarishlar faqat ochiq tabda qoladi —
-  ogohlantirish chiqqanda darhol JSON zaxira oling.
+  ogohlantirish chiqqanda darhol JSON zaxira oling. Sig'im: bir yillik tarixli (oyiga to'lov, haftasiga 3 dars) ~350 o'quvchi
+  (davomat va to'lovlar ixcham saqlanadi). Xotira 80% dan oshsa, ilova ochilganda ogohlantiradi. Katta markazga — bulutli rejim.
 - Valyutani USD ga o'zgartirish faqat belgini almashtiradi — summalar konvertatsiya qilinmaydi.
 - To'liq bosqich tarixi saqlanmaydi — faqat "To'lov qildi" ga o'tgan sana (`paidAt`). Bosqichdan chiqqan mijoz oldingi
   davrlar "Faol mijozlar" sonidan ham tushib qoladi; konversiya lidning joriy bosqichi bo'yicha.

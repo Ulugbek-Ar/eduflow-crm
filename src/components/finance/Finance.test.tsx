@@ -3,11 +3,12 @@ import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { createMockCourses } from '../../constants/mockData'
 import { makeCustomer, makeTransaction, plain, renderSignedIn } from '../../test/helpers'
+import { readJson, STORAGE_KEYS } from '../../services/storage.service'
 
 const [ielts] = createMockCourses()
 const today = new Date().toISOString()
 
-const storedTx = () => JSON.parse(localStorage.getItem('apex:transactions') ?? '[]') as Array<Record<string, unknown>>
+const storedTx = () => (readJson(STORAGE_KEYS.transactions) ?? []) as Array<Record<string, unknown>>
 const tile = (label: RegExp) => plain(screen.getByText(label).nextElementSibling?.textContent)
 
 async function openFinance(data: Parameters<typeof renderSignedIn>[0]) {

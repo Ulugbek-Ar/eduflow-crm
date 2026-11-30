@@ -1,0 +1,89 @@
+/* Baholar (guruh kartasi → "Baholar"): davomat setkasi uslubida (att-grid), katakda ball maydoni */
+.grades {
+  display: grid;
+  gap: 12px;
+}
+
+/* Grid bolalari jadval kengligiga cho'zilmasin (jadval o'z o'ramida suriladi) */
+.grades > * {
+  min-width: 0;
+}
+
+.grades-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.grades-head p {
+  margin: 0;
+}
+
+.grades-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  align-items: end;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.grades-form .field-error,
+.grades-form-actions {
+  grid-column: 1 / -1;
+}
+
+.grades-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.grades-exam {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  min-width: 96px;
+  white-space: normal;
+}
+
+.grades-exam small {
+  font-weight: 400;
+}
+
+.grades-exam-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.grade-input {
+  width: 60px;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+}
+
+.grade-input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.grades-avg {
+  font-weight: 600;
+}
+
+.grades-grid tfoot th,
+.grades-grid tfoot td {
+  border-top: 2px solid var(--border);
+  border-bottom: 0;
+  color: var(--text-muted);
+}

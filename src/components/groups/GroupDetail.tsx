@@ -19,6 +19,7 @@ import { Modal } from '../ui/Modal'
 import { Capacity } from './Capacity'
 import { EnrollmentDialog } from './EnrollmentDialog'
 import { AttendanceGrid } from '../attendance/AttendanceGrid'
+import { GradesPanel } from '../exams/GradesPanel'
 import type { EnrollmentAction } from './EnrollmentDialog'
 import './groups.css'
 
@@ -139,6 +140,7 @@ export function GroupDetail({ groupId, tab: initialTab = 'students' }: { groupId
   const tabs: Array<{ id: GroupTab; label: string }> = [
     { id: 'students', label: tr('O\'quvchilar ({0})', { 0: taken }) },
     ...(can('attendance.view') ? [{ id: 'attendance' as const, label: tr('Davomat') }] : []),
+    ...(can('attendance.view') ? [{ id: 'grades' as const, label: tr('Baholar') }] : []),
     ...(can('payments.view') ? [{ id: 'payments' as const, label: tr('Shu oy to\'lovlari') }] : []),
   ]
 
@@ -307,6 +309,12 @@ export function GroupDetail({ groupId, tab: initialTab = 'students' }: { groupId
       {tab === 'attendance' && (
         <div role="tabpanel">
           <AttendanceGrid groupId={group.id} />
+        </div>
+      )}
+
+      {tab === 'grades' && (
+        <div role="tabpanel">
+          <GradesPanel groupId={group.id} />
         </div>
       )}
 

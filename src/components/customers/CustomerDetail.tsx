@@ -8,11 +8,12 @@ import { useCloudOrgId } from '../../hooks/useCloudOrg'
 import { useConfirm } from '../../hooks/useConfirm'
 import { deleteCustomerMessage, getInitials } from '../../utils/customers'
 import { attendanceRate, rateLabel, recordsFor } from '../../utils/attendance'
+import { studentAverage } from '../../utils/exams'
 import { customerEnrollments, ENROLLMENT_STATUS_LABELS, enrollmentMonthlyFee } from '../../utils/groups'
 import { Badge } from '../ui/Badge'
 import { cx } from '../../utils/cx'
 import { customerDebt, last12Months, paymentPreset, studyMonthNumber } from '../../utils/debts'
-import { formatNumber } from '../../utils/format'
+import { formatNumber, formatPercent } from '../../utils/format'
 import { CustomerCard } from '../print/CustomerCard'
 import { PrintDocument } from '../print/PrintDocument'
 import { Button, IconButton } from '../ui/Button'
@@ -22,7 +23,7 @@ import { Modal } from '../ui/Modal'
 const ParentBot = lazy(() => import('./ParentBot').then((m) => ({ default: m.ParentBot })))
 
 export function CustomerDetail({ customerId }: { customerId: string }) {
-  const { getCustomer, transactions, courses, groups, enrollments, attendance, money, openModal, closeModal, deleteCustomer, updateCustomer, formatDate, settings, debtContext, getBranch } = useDashboard()
+  const { getCustomer, transactions, courses, groups, enrollments, attendance, exams, money, openModal, closeModal, deleteCustomer, updateCustomer, formatDate, settings, debtContext, getBranch } = useDashboard()
   const confirm = useConfirm()
   const can = useCan()
   const actor = useAuditActor()
@@ -186,6 +187,8 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
               const group = groups.find((g) => g.id === e.groupId)
               const groupCourse = courses.find((c) => c.id === group?.courseId)
               const rate = attendanceRate(recordsFor(attendance, { customerId: customer.id, groupId: e.groupId }))
+              // v13: shu guruh imtihonlari bo'yicha o'rtacha baho (foizda)
+              const grade = studentAverage(exams.filter((x) => x.groupId === e.groupId), customer.id)
               const balance = debt?.ledgers.find((l) => l.enrollment.id === e.id)?.balance ?? 0
               return (
                 <li key={e.id}>
@@ -208,6 +211,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
                   <span className="student-group-stats">
                     <Badge tone={e.status === 'active' ? 'paid' : e.status === 'paused' ? 'thinking' : 'neutral'}>{ENROLLMENT_STATUS_LABELS[e.status]}</Badge>
                     <span className="muted">{tr('Davomat: {0}', { 0: rateLabel(rate) })}</span>
+                    {grade !== null && <span className="muted">{tr('Baho: {0}', { 0: formatPercent(grade) })}</span>}
                     {balance !== 0 && (
                       <span className={balance < 0 ? 'text-danger strong' : 'text-success'}>
                         {balance < 0 ? tr('Qarz: {0}', { 0: money(-balance) }) : tr('Avans: {0}', { 0: money(balance) })}

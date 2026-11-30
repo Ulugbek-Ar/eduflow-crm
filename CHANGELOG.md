@@ -2,6 +2,92 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/) ruhida, versiyalar — [SemVer](https://semver.org/).
 
+## [1.3.0] — 2026-11-30 · ma'lumot sxemasi v13
+
+### Qo'shildi
+
+- **Imtihonlar va baholar.** Guruh kartasida "Baholar" bo'limi bor:
+  - imtihon qo'shish (nomi, sanasi, eng yuqori balli, masalan IELTS uchun 9);
+  - har o'quvchiga ball qo'yish (vergul ham bo'ladi, bo'sh qoldirilsa baho olib tashlanadi);
+  - o'quvchi va guruh o'rtachasi foizda.
+  O'qituvchi faqat o'z guruhida baho qo'yadi; serverda ham shu RLS qoidasi, ball esa 0 … maksimum oralig'ida tekshiriladi.
+  O'quvchi kartasida guruh bo'yicha o'rtacha baho ko'rinadi. Ota-onalar botida "📊 Baholar" tugmasi (`/baholar`)
+  oxirgi 5 ta bahoni ko'rsatadi. Demo markazda namunaviy imtihonlar bor. Ma'lumot sxemasi v13 (`apex:exams`);
+  v12 zaxiralari ochiladi (imtihonlarsiz).
+- **Realtime.** Bulutda boshqa xodim kiritgan o'zgarish darhol ko'rinadi (avval 1,5 daqiqada). Yuborilmagan o'z
+  o'zgarishingiz ustidan yozilmaydi.
+- **Kunlik avtomatik zaxira.** Server har kecha nusxa oladi (7 kun saqlanadi, ma'lumot o'zgarmagan kuni yozilmaydi).
+  Administrator uni Sozlamalar → Ma'lumotlar'da JSON zaxira sifatida yuklab oladi.
+- **PWA.** Ilovani telefon yoki kompyuterga o'rnatish mumkin ("Ilovani o'rnatish"). Ilova kodi keshlanadi va
+  internetsiz ham ochiladi. Yangi versiya chiqsa — "Yangilash" tasmasi.
+- **Chiqishda ogohlantirish.** Serverga yetmagan o'zgarishlar bo'lsa, chiqishdan oldin so'raladi. Chiqqach
+  brauzerdagi nusxa o'chiriladi (umumiy kompyuterda qolmaydi).
+- **Rus tilida demo markaz.** Kurslar, guruhlar, xonalar, filiallar va izohlar ruscha.
+- **Lokal rejim sig'imi.** To'lovlar ham ixcham saqlanadi (~3 barobar kam joy): bir yillik tarixli ~350 o'quvchi
+  sig'adi (1.2.5 da ~250, undan oldin ~100).
+
+### Server (`supabase db push`)
+
+- `20261130000000_realtime.sql`: jadvallar `supabase_realtime` publikatsiyasida.
+- `20261130000001_daily_backups.sql`: `org_backups`, `create_daily_backups()` (pg_cron), `list_backups()`,
+  `backup_data()`.
+- `20261130000002_exams.sql`: `exams` jadvali va RLS.
+- Edge Function'larni qayta joylash kerak: `telegram`, `cron`.
+
+## [1.2.5] — 2026-11-29 · ma'lumot sxemasi v12
+
+### Qo'shildi
+
+- **Bulut: internetsiz kiritilgan o'zgarishlar yo'qolmaydi.** Serverga yetib bormagan o'zgarish (faqat farqi) brauzerga
+  yoziladi (`apex:cloud-outbox:<markaz>:<xodim>`, 14 kungacha). Sahifa yopilsa yoki yangilansa ham keyingi kirishda
+  serverdagi yangi holat ustiga qo'yiladi va yuboriladi. Boshqa xodim shu orada o'zgartirgan yozuv ustidan yozilmaydi
+  (optimistik qulf), u o'chirgan yozuv qayta tiklanmaydi.
+- **Ota-onalar boti**: "To'lov qabul qilindi" xabarida qolgan qarz ("Qolgan qarz: …" yoki "Qarz yo'q ✅"). "💳 Qarz"
+  javobida qarz guruhlar va to'lanmagan oylar bo'yicha ajratiladi ("• IELTS — kechki: 1 300 000 so'm (oktabr, noyabr)").
+- **Rus tili**: Maxfiylik siyosati va Foydalanish shartlarining to'liq ruscha matni. Ruscha landing'da ruscha interfeys
+  skrinshotlari (`public/landing/ru`, `npm run screenshots -- --lang ru`).
+- **Lokal rejim sig'imi**: davomat brauzerda ixcham formatda (~6 barobar kam joy). Bir yillik tarixli
+  ~250 o'quvchi sig'adi (avval ~100). Eski `apex:attendance` kaliti o'qiladi, birlashtiriladi va ixcham kalitga
+  (`apex:attendance-c`) ko'chiriladi; zaxira (JSON) formati o'zgarmagan. Brauzer xotirasi 80% dan oshsa, ochilganda
+  ogohlantiriladi.
+- **Moliya raqamlari mustaqil tekshirildi**: maosh (foiz, belgilangan, o'quvchi boshiga), CPL, ROI, konversiya va
+  bosh sahifa KPI — qo'lda hisoblangan misolda (`src/utils/financeAudit.test.ts`). Farq topilmadi.
+
+### Tuzatildi
+
+- Rus interfeysida grafikdagi oylar (Июн, Июл…) va qisqa summalar ("млн", "тыс.") o'zbekcha chiqardi.
+
+## [1.2.4] — 2026-11-29 · ma'lumot sxemasi v12
+
+QA audit (2026-11-18) topilmalari tuzatildi: `fix/qa-2026-11` (N-1, N-2, A-01…A-09, B-01…B-06, QA-04, 08, 09, 11…23)
+va `claude/storage-errors-password-security-m483a6` (60–61-bosqichlar) bitta tarmoqda. Ikkala branch bir xil
+topilmalarni parallel tuzatgan edi — `fix/qa-2026-11` dagi yechimlar asos qilindi, ikkinchisidan faqat unda yo'q
+narsalar qo'shildi.
+
+### Xavfsizlik
+
+- **B-01 (to'ldiruvchi)** — `20261129000000_revoke_public_execute.sql`: hech bir funksiya kirmagan foydalanuvchi (anon)
+  va PUBLIC uchun ochiq emas (avval faqat ro'yxatdagi funksiyalar yopilgan edi, qolganlari anon'ga ochiq qolardi);
+  trigger funksiyalari to'g'ridan-to'g'ri chaqirilmaydi; keyingi funksiyalar avtomatik PUBLIC'ga ochilmaydi.
+  RLS testi: anon `has_permission()` ni chaqira olmaydi.
+- B-01…B-03, B-04 (optimistik qulf), N-1, N-2 — `fix/qa-2026-11` migratsiyalari (20261123000001…04).
+
+### Qo'shildi va tuzatildi (2026-11-29)
+
+- **Ota-onalar boti (QA-13)**: to'lov havolasi xom URL emas — xabar ostida "💳 To'lash" tugmasi (bir nechta
+  farzand bo'lsa — har biriga ismi bilan); "📞 Markaz" tugmasi va `/aloqa` — markaz telefoni va manzili.
+- **Landing**: Supabase ulanmagan asosiy saytda pullik tarif kartalari sotuvchiga arizaga olib boradi — mijoz
+  brauzerdagi sinovni bulutli hisob deb o'ylamasin.
+- **Telefonda bosh sahifa**: KPI 2×2 va ixcham — "Bugungi darslar" birinchi ekranda.
+
+### Qo'shimcha
+
+- Sahifa bo'lagini oldindan yuklash "Sahifa topilmadi" sahifasini ham taniydi.
+- Testlar orasida sahifa manzilidagi bo'lim (`#finance`) tozalanadi (`src/test/setup.ts`).
+- Qo'shimcha regressiya testlari: guruhga ko'chirishda bir oylik summa (A-01), disabled maydonli oynada Escape (A-03),
+  RLS hujumlari (B-01 anon, B-02 kassir, B-03 filial menejeri).
+- Testlar: 657 ta, e2e 25 ta, RLS_OK.
+
 ## [1.2.3] — 2026-11-18 · ma'lumot sxemasi v12
 
 QA hisobotidagi (`docs/QA-PROMPT.md`) yuqori darajadagi 5 ta va o'rta darajadagi 4 ta kamchilik tuzatildi.

@@ -6,6 +6,7 @@ import type { Plugin } from 'vite'
 import { resolveBrand } from './src/constants/brand.ts'
 import type { Brand } from './src/constants/brand.ts'
 import { routePreload } from './scripts/route-preload.ts'
+import { pwa } from './scripts/pwa.ts'
 
 // CSP uchun yagona manba — vercel.json (netlify.toml bilan mosligi tests/deploy-config.test.ts da tekshiriladi).
 // `npm run preview` ham shu sarlavhani yuboradi: build'ni prod sharoitida tekshirish mumkin
@@ -96,6 +97,8 @@ export default defineConfig(({ mode }) => {
       ...brandMeta(brand),
       // Sahifa bo'lagi index.js bilan parallel yuklanadi (scripts/route-preload.ts)
       routePreload(),
+      // O'rnatiladigan ilova: manifest va service worker (scripts/pwa.ts)
+      pwa({ name: brand.name, shortName: brand.name.split(' ')[0], description: brand.description, themeColor: '#4f46e5', backgroundColor: '#ffffff' }),
       legalEnvWarning(loadEnv(mode, process.cwd(), 'VITE_')),
     ],
     preview: {

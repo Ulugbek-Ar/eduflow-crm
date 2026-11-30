@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Birlashtirishdan keyingi sxema zanjiri: v10 → v11 → v12 (filiallar). 1.1.x tuzatishlari branch'ida yaratilgan
+// Sxema zanjiri: v10 → v11 → v12 (filiallar) → v13 (imtihonlar). 1.1.x tuzatishlari branch'ida yaratilgan
 // zaxiralar (v11, davomatda eski "kechikdi"/"sababli" holatlari) va 1.2.0 zaxiralari (v12) ochiladi
 import { afterEach, describe, expect, it } from 'vitest'
 import { attendanceRate, simpleStatus } from '../utils/attendance'
@@ -32,9 +32,9 @@ const v11Backup = {
   lessonExceptions: [],
 }
 
-describe('sxema zanjiri v10 → v11 → v12 (birlashtirishdan keyin)', () => {
-  it('joriy versiya — 12 (filiallar)', () => {
-    expect(SCHEMA_VERSION).toBe(12)
+describe('sxema zanjiri v10 → v11 → v12 → v13', () => {
+  it('joriy versiya — 13 (imtihonlar)', () => {
+    expect(SCHEMA_VERSION).toBe(13)
   })
 
   it('1.1.x (v11) JSON zaxirasi ochiladi: yozuvlar saqlanadi, filiallar bo\'sh, davomat holatlari o\'zgarmaydi', () => {
@@ -52,20 +52,21 @@ describe('sxema zanjiri v10 → v11 → v12 (birlashtirishdan keyin)', () => {
     expect(attendanceRate(parsed.data.attendance)).toBe(50)
   })
 
-  it('v11 brauzer ma\'lumoti v12 ga ko\'chadi va qayta saqlanadi; yangi zaxira v12', () => {
+  it('v11 brauzer ma\'lumoti v13 ga ko\'chadi va qayta saqlanadi; yangi zaxira v13', () => {
     const { app: _app, version: _version, exportedAt: _at, ...lists } = v11Backup
     for (const [key, value] of Object.entries(lists)) localStorage.setItem(STORAGE_KEYS[key as keyof typeof STORAGE_KEYS], JSON.stringify(value))
     localStorage.setItem(STORAGE_KEYS.version, '11')
     localStorage.setItem(STORAGE_KEYS.seeded, 'true')
     const { data, saveError } = loadData()
     expect(saveError).toBeUndefined()
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.version) ?? '0')).toBe(12)
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.version) ?? '0')).toBe(13)
     expect(data.attendance).toHaveLength(4)
     expect(data.branches).toEqual([])
+    expect(data.exams).toEqual([])
     // v11 dan v12 ga o'tishda "v11 dan oldingi" nusxa yaratilmaydi (u faqat v10 → v11 uchun)
     expect(readPreMigrationBackup()).toBeNull()
     const backup = createBackup(data)
-    expect(backup.version).toBe(12)
+    expect(backup.version).toBe(13)
     const again = parseBackup(JSON.stringify(backup))
     expect(again.ok && again.data.attendance.length).toBe(4)
   })
@@ -78,7 +79,16 @@ describe('sxema zanjiri v10 → v11 → v12 (birlashtirishdan keyin)', () => {
     expect(parsed.ok && parsed.data.groups[0].branchId).toBe('f1')
   })
 
-  it('kelajak versiyasi (v13) zaxirasi rad etiladi', () => {
-    expect(parseBackup(JSON.stringify({ ...v11Backup, version: 13 })).ok).toBe(false)
+  it('1.2.5 (v12) zaxirasi ochiladi — imtihonlar bo\'sh; v13 zaxirasi imtihon va ballari bilan', () => {
+    const v12 = parseBackup(JSON.stringify({ ...v11Backup, version: 12, branches: [] }))
+    expect(v12.ok && v12.data.exams).toEqual([])
+    const exam = { id: 'ex1', groupId: 'g1', title: 'Mock test 1', date: '2026-11-20', maxScore: 9, scores: { c1: 7.5 }, createdAt: '2026-11-20T08:00:00.000Z' }
+    const v13 = parseBackup(JSON.stringify({ ...v11Backup, version: 13, branches: [], exams: [exam, { ...exam, id: 'bad', scores: { c1: 12 } }] }))
+    expect(v13.ok && v13.data.exams).toEqual([exam])
+    expect(v13.ok && v13.dropped).toBe(1)
+  })
+
+  it('kelajak versiyasi (v14) zaxirasi rad etiladi', () => {
+    expect(parseBackup(JSON.stringify({ ...v11Backup, version: 14 })).ok).toBe(false)
   })
 })

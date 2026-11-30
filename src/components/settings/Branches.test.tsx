@@ -5,9 +5,10 @@ import { createMockCourses } from '../../constants/mockData'
 import { makeCustomer, makeTransaction, renderSignedIn } from '../../test/helpers'
 import type { Branch } from '../../types/branch.types'
 import type { Enrollment, Group } from '../../types/group.types'
+import { readJson, STORAGE_KEYS } from '../../services/storage.service'
 
 const [ielts] = createMockCourses()
-const stored = <T,>(key: string) => JSON.parse(localStorage.getItem(key) ?? '[]') as T[]
+const stored = <T,>(key: string) => (readJson(key) ?? []) as T[]
 const pro = () => localStorage.setItem('apex:subscription', JSON.stringify({ plan: 'pro', status: 'active', enforced: false }))
 
 const branch = (id: string, name: string): Branch => ({ id, name, address: '', phone: '', status: 'active', createdAt: '2026-09-01T00:00:00.000Z' })
@@ -61,7 +62,7 @@ describe('Filiallar', () => {
     expect(first).toMatchObject({ name: 'Chilonzor filiali', address: 'Chilonzor 9-kvartal', status: 'active' })
     expect(stored<Group>('apex:groups').map((g) => g.branchId)).toEqual([first.id])
     expect(stored<{ branchId?: string }>('apex:customers').map((c) => c.branchId)).toEqual([first.id])
-    expect(stored<{ branchId?: string }>('apex:transactions').map((t) => t.branchId)).toEqual([first.id, first.id])
+    expect(stored<{ branchId?: string }>(STORAGE_KEYS.transactions).map((t) => t.branchId)).toEqual([first.id, first.id])
     expect(within(card).getByText('1 ta faol guruh · 1 ta mijoz')).toBeTruthy()
 
     // Takror nom — rad; ikkinchi filial
@@ -119,7 +120,7 @@ describe('Filiallar', () => {
     expect((within(expense).getByLabelText('Filial') as HTMLSelectElement).value).toBe('b1')
     await user.type(within(expense).getByLabelText(/Summa/), '2000000')
     await user.click(within(expense).getByRole('button', { name: 'Saqlash' }))
-    expect(stored<{ type: string; branchId?: string }>('apex:transactions')[0]).toMatchObject({ type: 'expense', branchId: 'b1' })
+    expect(stored<{ type: string; branchId?: string }>(STORAGE_KEYS.transactions)[0]).toMatchObject({ type: 'expense', branchId: 'b1' })
 
     // Barcha filiallar: Boburning to'lovi (Yunusobod guruhi) — Yunusobod filialiga, tanlovsiz
     await user.selectOptions(screen.getByRole('combobox', { name: 'Filial' }), '')
@@ -134,7 +135,7 @@ describe('Filiallar', () => {
     await user.clear(within(payment).getByLabelText(/Summa/))
     await user.type(within(payment).getByLabelText(/Summa/), '500000')
     await user.click(within(payment).getByRole('button', { name: 'Saqlash' }))
-    expect(stored<{ customerId?: string; branchId?: string }>('apex:transactions').find((t) => t.customerId === 'c2')).toMatchObject({ branchId: 'b2' })
+    expect(stored<{ customerId?: string; branchId?: string }>(STORAGE_KEYS.transactions).find((t) => t.customerId === 'c2')).toMatchObject({ branchId: 'b2' })
   })
 
   it('Analitika: barcha filiallar ko\'rinishida filiallar taqqoslanadi, filial nomi bosilsa — shu filialga o\'tadi', async () => {
@@ -152,4 +153,19 @@ describe('Filiallar', () => {
     expect((screen.getByRole('combobox', { name: 'Filial' }) as HTMLSelectElement).value).toBe('b2')
     expect(screen.queryByRole('region', { name: 'Filiallar bo\'yicha' })).toBeNull()
   })
+
+  it('QA-14: xodimlar jadvalida filial ustuni (filiallar bo\'lsa)', async () => {
+    const { user } = await renderSignedIn(twoBranches())
+    await user.click(screen.getByRole('button', { name: 'Boshqaruv' }))
+    expect(await screen.findByRole('columnheader', { name: 'Filial' })).toBeTruthy()
+    expect(screen.getAllByText('Butun markaz').length).toBeGreaterThan(0)
+  })
+
+  it('QA-19: Yordam sahifasida Header filial tanlovi yo\'q', async () => {
+    const { user } = await renderSignedIn(twoBranches())
+    expect(screen.getByRole('combobox', { name: 'Filial' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Yordam' }))
+    expect(screen.queryByRole('combobox', { name: 'Filial' })).toBeNull()
+  })
 })
+

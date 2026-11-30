@@ -4,7 +4,7 @@ import type { Permission } from '../auth/permissions'
 import type { AuditActor } from '../services/audit.service'
 import type { Access, Subscription } from '../services/subscription.service'
 import type { StorageNamespace, StoredData } from '../services/storage.service'
-import type { CloudOrg, CloudSnapshot, CloudSync } from '../data/supabase'
+import type { CloudOrg, CloudBackupInfo, CloudSnapshot, CloudSync, RemoteChange } from '../data/supabase'
 import { displayName } from '../services/users.service'
 import type { NewUserInput, UserField, UserPatch } from '../services/users.service'
 import type { PublicUser, Role, SessionRecord } from '../types/user.types'
@@ -18,9 +18,14 @@ export interface CloudAuthExtras {
   org: CloudOrg | null
   loadSnapshot: () => Promise<CloudSnapshot>
   createSync: (snapshot: CloudSnapshot) => CloudSync
+  // Realtime obunasi (markaz o'zgarishlari)
+  subscribe?: (onChange: (change: RemoteChange) => void) => () => void
   signUp: (input: { email: string; password: string; orgName: string; fullName: string; title: string }) => Promise<ActionResult & { confirmEmail?: boolean }>
   sendPasswordReset: (email: string) => Promise<ActionResult>
   importLocal: (data: StoredData) => Promise<ActionResult>
+  // Kunlik avtomatik zaxiralar (serverda, oxirgi 7 kun) — faqat data.manage
+  listBackups: () => Promise<CloudBackupInfo[]>
+  fetchBackup: (id: number) => Promise<StoredData>
   // Serverga ulanib bo'lmadi (internet yo'q yoki server javob bermadi) — seans saqlangan, qayta urinish mumkin
   connectionError?: boolean
   retry: () => void

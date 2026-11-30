@@ -86,7 +86,10 @@ describe('Telegram bot (ota-onalar uchun)', () => {
   it('tugmalar: qarz (havola bilan), davomat, jadval; til almashadi; /stop uzadi', async () => {
     const { store, links } = memoryBot()
     await handleUpdate(message('', { contact: { phone_number: '998901234567', user_id: 77 } }), store, 'X')
-    expect((await handleUpdate(message('💳 Qarz'), store, 'X'))[0].text).toBe('Aziza Karimova: qarz 650 000 so\'m\nTo\'lash: https://checkout.paycom.uz/abc')
+    // QA-13: to'lov havolasi matnda emas — "💳 To'lash" tugmasi
+    const [debtReply] = await handleUpdate(message('💳 Qarz'), store, 'X')
+    expect(debtReply.text).toBe('Aziza Karimova: qarz 650 000 so\'m')
+    expect(debtReply.buttons).toEqual([{ text: '💳 To\'lash 650 000 so\'m', url: 'https://checkout.paycom.uz/abc' }])
     const attendance = (await handleUpdate(message('📅 Davomat'), store, 'X'))[0].text
     expect(attendance).toContain('keldi 11, kelmadi 2 (85%)')
     expect(attendance).not.toMatch(/kechikdi|sababli/)
@@ -103,6 +106,21 @@ describe('Telegram bot (ota-onalar uchun)', () => {
 
   it('hisobot matnlari: qarz yo\'q va avans, darssiz, guruhsiz; buyruqlar tahlili', () => {
     expect(formatReports('debt', [report({ debt: 0, advance: 100_000, link: null })], 'uz')).toBe('Aziza Karimova: qarz yo\'q ✅\noldindan to\'langan: 100 000 so\'m')
+    // Qarz guruh va oylar bo'yicha
+    const parts = [
+      { label: 'IELTS — kechki', debt: 1_300_000, months: ['oktabr', 'noyabr'] },
+      { label: 'Matematika', debt: 400_000, months: ['noyabr'] },
+    ]
+    expect(formatReports('debt', [report({ debt: 1_700_000, debtParts: parts })], 'uz')).toBe(
+      'Aziza Karimova: qarz 1 700 000 so\'m\n• IELTS — kechki: 1 300 000 so\'m (oktabr, noyabr)\n• Matematika: 400 000 so\'m (noyabr)',
+    )
+    // Baholar: oxirgilari, ball/maksimum va guruh
+    expect(formatReports('grades', [report({ grades: [{ title: 'Mock test 2', date: '2026-11-20', score: 7.5, maxScore: 9, group: 'IELTS — kechki' }] })], 'uz')).toBe(
+      'Aziza Karimova — oxirgi baholar:\n• 20.11 — Mock test 2: 7.5/9 (IELTS — kechki)',
+    )
+    expect(formatReports('grades', [report({ grades: [] })], 'ru')).toBe('Aziza Karimova: оценок пока нет')
+    expect(parseInput('📊 Baholar').command).toBe('grades')
+    expect(parseInput('/grades').command).toBe('grades')
     expect(formatReports('attendance', [report({ attendance: { present: 0, absent: 0, rate: null, recent: [] } })], 'ru')).toContain('посещаемости нет')
     expect(formatReports('schedule', [report({ groups: [] })], 'uz')).toBe('Aziza Karimova: hozir guruhda emas')
     expect(parseInput('/start@EduBot kod')).toEqual({ command: 'start', arg: 'kod' })
@@ -113,8 +131,13 @@ describe('Telegram bot (ota-onalar uchun)', () => {
   it('navbat xabarlari: bugun/sana bilan qoldirilgan dars, to\'lov (Payme)', () => {
     const ctx = { name: 'Aziza', groupName: 'IELTS — kechki', currency: 'UZS', today: '2026-11-08' }
     expect(notificationText({ kind: 'absence', payload: { date: '2026-11-08' } }, ctx, 'uz')).toBe('⚠️ Aziza bugun darsga kelmadi (IELTS — kechki).')
-    expect(notificationText({ kind: 'absence', payload: { date: '2026-11-06' } }, ctx, 'ru')).toBe('⚠️ Aziza не был(а) на уроке 06.11.2026 (IELTS — kechki).')
+    expect(notificationText({ kind: 'absence', payload: { date: '2026-11-06' } }, ctx, 'ru')).toBe('⚠️ Aziza: пропуск урока 06.11.2026 (IELTS — kechki).')
     expect(notificationText({ kind: 'payment', payload: { amount: 650000, provider: 'payme' } }, ctx, 'uz')).toBe('✅ To\'lov qabul qilindi: 650 000 so\'m (Payme) — Aziza. Rahmat!')
+    // To'lovdan keyingi qoldiq
+    const pay = { kind: 'payment' as const, payload: { amount: 300000 } }
+    expect(notificationText(pay, { ...ctx, balance: { debt: 350000, advance: 0 } }, 'uz')).toBe('✅ To\'lov qabul qilindi: 300 000 so\'m — Aziza. Rahmat!\nQolgan qarz: 350 000 so\'m')
+    expect(notificationText(pay, { ...ctx, balance: { debt: 0, advance: 0 } }, 'ru')).toBe('✅ Оплата получена: 300 000 сум — Aziza. Спасибо!\nДолга нет ✅')
+    expect(notificationText(pay, { ...ctx, balance: { debt: 0, advance: 50000 } }, 'uz')).toContain('Qarz yo\'q ✅\nOldindan to\'langan: 50 000 so\'m')
   })
 
   it('Bot API: sendMessage tugmalar bilan, xato tavsifi', async () => {
@@ -129,5 +152,27 @@ describe('Telegram bot (ota-onalar uchun)', () => {
     expect(sent).toMatchObject({ ok: false, status: 403, description: 'Forbidden: bot was blocked by the user' })
     expect(calls[1]).toEqual({ url: 'https://api.telegram.org/bot123:abc/sendMessage', body: { chat_id: 77, text: 'Salom', disable_web_page_preview: true, reply_markup: keyboardMarkup('contact', 'uz') } })
     expect(keyboardMarkup('remove', 'ru')).toEqual({ remove_keyboard: true })
+    await api.sendMessage(77, 'Qarz', 'menu', 'uz', [{ text: '💳 To\'lash', url: 'https://checkout.paycom.uz/abc' }])
+    expect(calls[2].body.reply_markup).toEqual({ inline_keyboard: [[{ text: '💳 To\'lash', url: 'https://checkout.paycom.uz/abc' }]] })
+  })
+})
+
+describe('QA-13: markaz bilan bog\'lanish', () => {
+  it('"📞 Markaz" tugmasi va /aloqa — telefon va manzil; berilmagan bo\'lsa tushunarli javob', async () => {
+    expect(parseInput('📞 Markaz').command).toBe('center')
+    expect(parseInput('📞 Центр').command).toBe('center')
+    expect(parseInput('/aloqa').command).toBe('center')
+    expect(JSON.stringify(keyboardMarkup('menu', 'uz'))).toContain('📞 Markaz')
+  })
+})
+
+describe('QA-13: bot matnlari', () => {
+  it('ruscha "kelmadi" xabari jinssiz (пришёл(ла) / был(а) yo\'q)', async () => {
+    const { notificationText: outboxText } = await import('../../supabase/functions/_shared/telegram')
+    const ctx = { name: 'Ozoda', groupName: 'IELTS', today: '2026-11-20', currency: 'UZS' }
+    const today = outboxText({ kind: 'absence', payload: { date: '2026-11-20' } }, ctx as never, 'ru')
+    const past = outboxText({ kind: 'absence', payload: { date: '2026-11-18' } }, ctx as never, 'ru')
+    expect(today + past).not.toMatch(/\(ла\)|\(а\)/)
+    expect(today).toContain('пропуск')
   })
 })

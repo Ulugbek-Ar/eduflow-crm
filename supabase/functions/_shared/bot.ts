@@ -38,7 +38,12 @@ export async function loadReports(sb: SupabaseClient, org: string, settings: unk
     select(sb.from('enrollments').select('*').eq('organization_id', org).in('customer_id', ids)),
     select(sb.from('attendance').select('*').eq('organization_id', org).in('customer_id', ids).gte('date', since)),
   ])
-  return customerReports({ settings, customers, courses, transactions, groups, enrollments, attendance }, ids, { now, lang })
+  // v13: shu o'quvchilar guruhlarining imtihonlari (oxirgi baholar). Jadval hali yo'q bo'lsa — baholarsiz
+  const groupIds = [...new Set(enrollments.map((e) => String(e.group_id)))]
+  const exams = groupIds.length
+    ? await select(sb.from('exams').select('*').eq('organization_id', org).in('group_id', groupIds).order('date', { ascending: false }).limit(500)).catch(() => [])
+    : []
+  return customerReports({ settings, customers, courses, transactions, groups, enrollments, attendance, exams }, ids, { now, lang })
 }
 
 export function botStore(sb: SupabaseClient, org: string, secret: TelegramSecret, settings: unknown): BotStore {

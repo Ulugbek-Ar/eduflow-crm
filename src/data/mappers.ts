@@ -3,6 +3,7 @@ import type { Course } from '../types/course.types'
 import type { Customer } from '../types/customer.types'
 import type { Transaction } from '../types/finance.types'
 import type { AttendanceRecord, LessonException } from '../types/attendance.types'
+import type { Exam } from '../types/exam.types'
 import type { Branch } from '../types/branch.types'
 import type { Enrollment, Group, Weekday } from '../types/group.types'
 import type { PayRule, Teacher } from '../types/teacher.types'
@@ -278,6 +279,39 @@ export function rowToException(r: Row): LessonException {
   return { id: String(r.id), groupId: String(r.group_id), date: day(r.date), reason: String(r.reason ?? '') }
 }
 
+// ===== v13: imtihon va baholar =====
+export function examToRow(e: Exam, org: string): Row {
+  return {
+    organization_id: org,
+    id: e.id,
+    group_id: e.groupId,
+    title: e.title,
+    date: e.date,
+    max_score: e.maxScore,
+    scores: e.scores,
+    created_at: e.createdAt,
+    updated_at: e.updatedAt ?? null,
+  }
+}
+
+export function rowToExam(r: Row): Exam {
+  const scores: Record<string, number> = {}
+  if (typeof r.scores === 'object' && r.scores !== null) {
+    for (const [id, value] of Object.entries(r.scores as Record<string, unknown>)) if (typeof value === 'number' && Number.isFinite(value)) scores[id] = value
+  }
+  const e: Exam = {
+    id: String(r.id),
+    groupId: String(r.group_id),
+    title: String(r.title ?? ''),
+    date: day(r.date),
+    maxScore: Number(r.max_score) || 100,
+    scores,
+    createdAt: String(r.created_at ?? new Date().toISOString()),
+  }
+  if (opt(r.updated_at)) e.updatedAt = String(r.updated_at)
+  return e
+}
+
 // ===== v12: filial =====
 export function branchToRow(b: Branch, org: string): Row {
   return {
@@ -304,3 +338,6 @@ export function rowToBranch(r: Row): Branch {
   if (opt(r.updated_at)) b.updatedAt = String(r.updated_at)
   return b
 }
+
+// N-2: Payme test kaliti (sandbox) bilan kelgan kirim — kassa, qarz va hisobotlarga kirmaydi
+export const isLiveTransactionRow = (r: Row): boolean => r.is_test !== true

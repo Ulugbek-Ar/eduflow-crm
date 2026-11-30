@@ -6,6 +6,7 @@ import type { StoredData } from '../services/storage.service'
 import type { TrashEntry, TrashKind } from '../services/trash.service'
 import type { Transaction, TransactionFilters, TransactionInput, TransactionSortKey } from '../types/finance.types'
 import type { AttendanceRecord, LessonException } from '../types/attendance.types'
+import type { Exam } from '../types/exam.types'
 import type { Enrollment, Group } from '../types/group.types'
 import type { Teacher } from '../types/teacher.types'
 import type { Branch, BranchInput } from '../types/branch.types'
@@ -25,6 +26,8 @@ export interface DashboardContextValue extends EduActions {
   enrollments: Enrollment[]
   attendance: AttendanceRecord[]
   lessonExceptions: LessonException[]
+  // v13: imtihonlar (o'qituvchiga — faqat o'z guruhlariniki)
+  exams: Exam[]
   // O'qituvchi sifatida kirgan bo'lsa — uning yozuvi
   ownTeacher: Teacher | undefined
   // v12: filiallar (filialga cheklangan xodimga — faqat o'zi). Yuqoridagi ro'yxatlar tanlangan filial bo'yicha
@@ -42,6 +45,10 @@ export interface DashboardContextValue extends EduActions {
   removeBranch: (id: string) => void
   getGroup: (id?: string) => Group | undefined
   getTeacher: (id?: string) => Teacher | undefined
+  // Bulut: serverga hali yetmagan o'zgarishlar soni (lokal rejimda 0) va ularni bekor qilish (chiqishda — umumiy
+  // kompyuterda brauzerda qolib ketmasin)
+  unsyncedChanges: () => number
+  discardUnsynced: () => void
   // To'liq ma'lumot (JSON zaxira uchun; rol bo'yicha filtrsiz)
   exportData: () => StoredData
   // Qarz hisobi uchun (utils/debts.ts): guruhlar, o'qishlar, to'lov muddati va birinchi oy qoidasi
@@ -81,8 +88,9 @@ export interface DashboardContextValue extends EduActions {
   updateCustomer: (id: string, patch: Partial<CustomerInput>) => void
   deleteCustomer: (id: string) => void
   getTransaction: (id?: string) => Transaction | undefined
-  addTransaction: (data: TransactionInput) => void
-  updateTransaction: (id: string, patch: Partial<TransactionInput>) => void
+  // false — ruxsat yo'q (oyna yopilmaydi, kiritilgan ma'lumot saqlanadi)
+  addTransaction: (data: TransactionInput) => boolean
+  updateTransaction: (id: string, patch: Partial<TransactionInput>) => boolean
   deleteTransaction: (id: string) => void
   addCourse: (data: CourseInput) => void
   // Nom o'zgarsa, shu kursdagi mijozlarning kurs nomi ham yangilanadi

@@ -72,6 +72,16 @@ supabase functions deploy staff
 select cron.schedule('eduflow-purge-trash', '15 3 * * *', $$select public.purge_trash()$$);
 ```
 
+- [ ] **Kunlik avtomatik zaxira** (har markaz, oxirgi 7 kun; administrator *Sozlamalar → Ma'lumotlar*'da yuklab oladi).
+      `pg_cron` migratsiyadan oldin yoqilgan bo'lsa — `supabase db push` o'zi rejalashtiradi. Aks holda *SQL Editor*:
+
+```sql
+select cron.schedule('eduflow-kunlik-zaxira', '30 22 * * *', $$select public.create_daily_backups()$$);
+```
+
+- [ ] **Realtime** (boshqa xodim o'zgarishlari darhol ko'rinadi): `supabase db push` jadvallarni `supabase_realtime`
+      publikatsiyasiga qo'shadi — qo'shimcha sozlash kerak emas (*Database → Publications*'da tekshirish mumkin).
+
 - [ ] *Project Settings → API*: `Project URL` va `anon public` kalitni yozib oling (keyingi bo'lim uchun).
       **`service_role` kalitini hech qayerga yozmang.**
 
@@ -214,7 +224,7 @@ supabase functions deploy click --no-verify-jwt
       "Payme'ni ulash". Test (sandbox) kaliti va MXIK (IKPU) kodi — ixtiyoriy (MXIK berilsa, Payme fiskal chek uchun
       `detail` oladi).
 - [ ] Payme kabinetida kassa sozlamalari: **Endpoint** — ilova ko'rsatgan manzil
-      (`https://<loyiha>.supabase.co/functions/v1/payme?org=<markaz id>`), **hisob maydoni** — `phone`
+      (`https://<loyiha>.supabase.co/functions/v1/payme?org=<markaz id>`), **hisob maydonlari** — `phone` va (ixtiyoriy) `student` — o'quvchi id'si: to'lov havolasida ikkalasi yuboriladi, server avval `student`, keyin telefon bo'yicha qidiradi (bitta telefonda aka-uka bo'lsa ham to'lov to'g'ri o'quvchiga tushadi)
       ("Telefon raqami", 9 xona).
 - [ ] Sandbox ([test.paycom.uz](https://test.paycom.uz)): endpoint va test kaliti bilan barcha ssenariylar (CheckPerform,
       Create, Perform, Cancel, CheckTransaction, GetStatement) o'tishini tekshiring, so'ng kassani ishchi rejimga o'tkazing.
