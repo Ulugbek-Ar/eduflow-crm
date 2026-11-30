@@ -4,7 +4,15 @@ import { generateDemo } from '../services/demo/generator'
 import { attendanceRate, recordsFor } from '../utils/attendance'
 import { computeDebts, customerDebt, DEFAULT_DEBT_SETTINGS } from '../utils/debts'
 import { allocatePayment, customerReports, debtorReminders, pickDebtor, tashkentNow } from './engine'
-import type { OrgRows } from './engine'
+import type { CustomerReport, OrgRows } from './engine'
+import type { CustomerReport as DeclaredReport, OrgRows as DeclaredRows } from '../../supabase/functions/_shared/generated/engine'
+
+// Qo'lda yozilgan generated/engine.d.ts (Deno shu turlar bilan tekshiradi) manbadagi turlar bilan bir xil maydonlarga ega
+type Same<A, B> = (<G>() => G extends A ? 1 : 2) extends <G>() => G extends B ? 1 : 2 ? true : false
+const rowsMatch: Same<keyof OrgRows, keyof DeclaredRows> = true
+const reportMatch: Same<keyof CustomerReport, keyof DeclaredReport> = true
+void rowsMatch
+void reportMatch
 
 const ORG = '11111111-2222-3333-4444-555555555555'
 

@@ -10,6 +10,8 @@ export interface OrgRows {
   groups: Row[]
   enrollments: Row[]
   attendance?: Row[]
+  // v13: imtihonlar (bot — oxirgi baholar)
+  exams?: Row[]
 }
 
 export interface CustomerReport {
@@ -20,7 +22,11 @@ export interface CustomerReport {
   monthly: number
   link: string | null
   currency: string
+  // Qarz guruh bo'yicha va to'lanmagan oylar
+  debtParts?: Array<{ label: string; debt: number; months: string[] }>
   groups: Array<{ name: string; days: string[]; startTime: string; endTime: string; room: string }>
+  // v13: oxirgi 5 ta baho (yangisi birinchi)
+  grades?: Array<{ title: string; date: string; score: number; maxScore: number; group: string }>
   // Davomat faqat ikki holatda (ilova bilan bir xil): eski "kechikdi" — keldi, "sababli" — kelmadi
   attendance: { present: number; absent: number; rate: number | null; recent: Array<{ date: string; status: 'present' | 'absent'; group: string }> }
 }
