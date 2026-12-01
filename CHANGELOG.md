@@ -2,6 +2,26 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/) ruhida, versiyalar — [SemVer](https://semver.org/).
 
+## [1.3.3] — 2026-12-01 · ma'lumot sxemasi v13
+
+### Qo'shildi
+
+- **Obunani Payme orqali avtomatik to'lash**: Sozlamalar → Tarif → "Payme orqali to'lash" (`VITE_BILLING_PAYME_MERCHANT`).
+  Platforma kassasi — Edge Function `billing-payme` (kalit faqat serverda: `BILLING_PAYME_KEY`). Narx serverda hisoblanadi,
+  summa buyurtmadagiga aynan teng bo'lishi shart; to'lov bajarilsa tarif va muddat o'zi yangilanadi, qaytarilsa qisqaradi.
+- **Push-bildirishnomalar**: onlayn to'lov (Payme/Click) tushganda administrator, menejer va kassirning telefoni yoki
+  kompyuteriga xabar (ilova yopiq bo'lsa ham). Web Push kutubxonasiz (RFC 8291 + VAPID, WebCrypto); kalitlar —
+  `node scripts/vapid-keys.mjs`. Sozlamalar → Profil → "Shu qurilmaga bildirishnomalar".
+- **Sertifikatni tekshirish**: bulutda chop etilgan sertifikatda 10 belgili kod va havola; `/verify?c=<kod>` — istalgan
+  kishi kirishsiz tekshiradi (haqiqiy / bekor qilingan).
+- **Botda uy vazifalari**: "📝 Vazifalar" / `/vazifa`.
+- **Landing, Yordam, README**: ota-onalar kabineti, uy vazifalari, sertifikat va obuna to'lovi haqida.
+
+### Server
+
+- `20261201000000_certificates.sql`, `20261201000001_billing_payme.sql`, `20261201000002_push.sql`.
+- Edge Function'lar: `billing-payme` (yangi), `payme`, `click`, `telegram` — qayta joylash.
+
 ## [1.3.2] — 2026-12-01 · ma'lumot sxemasi v13
 
 ### Qo'shildi

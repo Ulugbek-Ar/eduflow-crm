@@ -92,6 +92,17 @@ describe('Payme Merchant API', () => {
     expect(await handlePayme('buzuq', { authorization: null, config, store, now: T0 })).toMatchObject({ error: { code: -32700 } })
   })
 
+  it('obuna buyurtmasi: summa buyurtmadagiga aynan teng bo\'lishi shart (-31001), to\'g\'ri summa — qabul', async () => {
+    const { store } = memoryStore({ b42: { id: 'b42', name: 'Bilim Plus' } })
+    const expectedAmount = async (id: string) => (id === 'b42' ? 39_800_000 : null)
+    const wrong = await call('CheckPerformTransaction', { amount: 19_900_000, account: { student: 'b42' } }, { store, expectedAmount })
+    expect(errorCode(wrong)).toBe(-31001)
+    const right = await call('CheckPerformTransaction', { amount: 39_800_000, account: { student: 'b42' } }, { store, expectedAmount })
+    expect(result(right)).toMatchObject({ allow: true })
+    const missing = await call('CheckPerformTransaction', { amount: 39_800_000, account: { student: 'b99' } }, { store, expectedAmount })
+    expect(errorCode(missing)).toBe(-31050)
+  })
+
   it('N-2: test kaliti bilan kelgan tranzaksiya is_test (kassa, qarz va hisobotlarga kirmaydi)', async () => {
     expect(paymeKeyKind(auth('asosiy-kalit'), config)).toBe('live')
     expect(paymeKeyKind(auth('test-kalit'), config)).toBe('test')

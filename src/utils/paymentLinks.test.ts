@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clickPayUrl, onlinePaymentsEnabled, paymeCheckoutUrl, paymentLink } from './paymentLinks'
+import { billingCheckoutUrl, clickPayUrl, onlinePaymentsEnabled, paymeCheckoutUrl, paymentLink } from './paymentLinks'
 
 const off = { paymeMerchantId: '', clickServiceId: '', clickMerchantId: '' }
 const PAYME = '5e730e8e0b852a417aa49ceb'
@@ -33,5 +33,12 @@ describe('onlayn to\'lov havolalari', () => {
     expect(paymentLink({ ...off, clickServiceId: '1', clickMerchantId: '2' }, '+998 90 123 45 67', 650_000)).toMatch(/^https:\/\/my\.click\.uz\//)
     expect(paymentLink({ ...off, paymeMerchantId: PAYME }, '+998 90 123 45 67', 0)).toBeNull()
     expect(paymentLink({ ...off, paymeMerchantId: PAYME }, '12345', 650_000)).toBeNull()
+  })
+})
+
+describe('Obuna: Payme checkout havolasi', () => {
+  it('buyurtma (ac.student=b<id>), summa tiyinda, qaytish manzili', () => {
+    const url = billingCheckoutUrl('m123', 42, 39_800_000, 'uz', 'https://crm.uz/app#settings')
+    expect(atob(url.replace('https://checkout.paycom.uz/', ''))).toBe('m=m123;ac.student=b42;a=39800000;l=uz;c=https://crm.uz/app#settings')
   })
 })

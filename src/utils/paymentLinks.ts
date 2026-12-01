@@ -28,3 +28,8 @@ export function paymentLink(s: PaymentLinkSettings, phone: string, amountSom: nu
   if (s.clickServiceId && s.clickMerchantId) return clickPayUrl(s.clickServiceId, s.clickMerchantId, phone, amountSom, customerId)
   return null
 }
+
+// Payme checkout: hisob — buyurtma (ac.student=b<id>), qaytish — Sozlamalar
+export function billingCheckoutUrl(merchant: string, orderId: number, amountTiyin: number, lang: 'uz' | 'ru', returnUrl: string): string {
+  return `https://checkout.paycom.uz/${btoa([`m=${merchant}`, `ac.student=b${orderId}`, `a=${amountTiyin}`, `l=${lang}`, `c=${returnUrl}`].join(';'))}`
+}

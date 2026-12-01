@@ -30,6 +30,8 @@ async function pageModule(): Promise<ComponentType> {
     case 'privacy':
     case 'terms':
       return (await import('./landing/LegalPage.tsx')).LegalPage
+    case 'verify':
+      return (await import('./landing/VerifyPage.tsx')).VerifyPage
     case 'parent':
       return (await import('./landing/ParentPage.tsx')).ParentPage
     case 'notFound':

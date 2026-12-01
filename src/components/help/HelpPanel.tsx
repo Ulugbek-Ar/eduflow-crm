@@ -54,6 +54,18 @@ const FAQ: Array<{ q: string; a: string }> = [
     a: tr('Guruhlar → guruhni oching → "Baholar". "Imtihon qo\'shish": nomi, sanasi va eng yuqori ball (masalan, 100 yoki IELTS uchun 9). Katakka ball yozing — Enter yoki boshqa katakka o\'tganda saqlanadi, bo\'sh qoldirsangiz baho o\'chadi. O\'qituvchi faqat o\'z guruhlariga baho qo\'yadi. Ro\'yxatni CSV yoki Excel\'ga yuklab olish mumkin.'),
   },
   {
+    q: tr('Ota-onaga farzandining natijalarini qanday ko\'rsataman?'),
+    a: tr('Bulutli rejimda o\'quvchi kartasida "Kabinet havolasi"ni bosing va havolani ota-onaga yuboring. U telefonda qarz, davomat, baholar, uy vazifalari va jadvalni ko\'radi (kirishsiz). Havolani istalgan vaqt bekor qilish mumkin. Telegram bot ulangan bo\'lsa — "Ulash havolasi" bilan botga ham ulanadi.'),
+  },
+  {
+    q: tr('Uy vazifasi va sertifikat qayerda?'),
+    a: tr('Uy vazifasi: Guruhlar → guruh → "Uy vazifalari" → "Vazifa berish"; kim bajarganini belgilang. Sertifikat: o\'quvchi kartasida guruh qatoridagi "Sertifikat" tugmasi — A4 albom shaklida chop etiladi. Bulutli rejimda sertifikatda tekshirish kodi va havolasi bo\'ladi — istalgan kishi saytda haqiqiyligini tekshiradi.'),
+  },
+  {
+    q: tr('Obuna uchun qanday to\'layman?'),
+    a: tr('Sozlamalar → Tarif → "Obunani to\'lash": tarif va muddatni tanlang. Payme ulangan bo\'lsa — "Payme orqali to\'lash", to\'lovdan keyin muddat o\'zi uzayadi. Boshqa usulda to\'lasangiz — rekvizitlar bo\'yicha o\'tkazing va "To\'lov qildim"ni bosing.'),
+  },
+  {
     q: tr('Ilovani telefonga qanday o\'rnataman?'),
     a: tr('Android va kompyuterda: profil menyusi → "Ilovani o\'rnatish" (yoki brauzer manzil satridagi o\'rnatish belgisi). iPhone va iPad: Safari\'da oching → "Ulashish" tugmasi → "Bosh ekranga qo\'shish". O\'rnatilgan ilova internetsiz ham ochiladi.'),
   },

@@ -14,6 +14,8 @@ export interface CertificateData {
   teacherName?: string
   number: string
   issuedAt: string
+  // Bulut: tekshirish havolasi (/verify?c=<kod>)
+  verifyUrl?: string
 }
 
 // Kursni tamomlaganlik sertifikati (A4 albom): markaz nomi va logotipi, o'quvchi, kurs, muddat, natijalar, imzolar
@@ -64,6 +66,7 @@ export function Certificate({ data, settings }: { data: CertificateData; setting
           <small>{date(data.issuedAt)}</small>
         </div>
       </footer>
+      {data.verifyUrl && <p className="certificate-verify">{tr('Haqiqiyligini tekshirish: {0}', { 0: data.verifyUrl })}</p>}
     </article>
   )
 }

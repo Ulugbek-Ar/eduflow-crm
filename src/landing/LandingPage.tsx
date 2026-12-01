@@ -80,6 +80,8 @@ const FEATURES: Array<{ icon: IconName; title: string; text: string }> = [
   { icon: 'barChart', title: tr('Kassa va hisobotlar'), text: tr('Kirim, chiqim va balans; qaysi reklama o\'zini oqladi — CSV va Excel\'ga bir tugmada.') },
   { icon: 'card', title: tr('Payme va Click'), text: tr('Ota-ona havola orqali to\'laydi — to\'lov kassaga o\'zi tushadi, qarz darhol yangilanadi. Bulutli rejimda.') },
   { icon: 'mail', title: tr('SMS va avtomatik eslatma'), text: tr('Eskiz orqali qarzdorlarga SMS — bir tugmada yoki har kuni ertalab avtomatik, to\'lov havolasi bilan.') },
+  { icon: 'user', title: tr('Ota-onalar kabineti'), text: tr('Maxfiy havola: ota-ona telefonda qarz, davomat, baholar, uy vazifalari va jadvalni ko\'radi — Telegram\'siz ham.') },
+  { icon: 'fileText', title: tr('Uy vazifalari va sertifikat'), text: tr('O\'qituvchi vazifa beradi va kim bajarganini belgilaydi. Kurs oxirida — sertifikat, haqiqiyligi kod bo\'yicha saytda tekshiriladi.') },
   { icon: 'bell', title: tr('Ota-onalar boti'), text: tr('Telegram\'da: darsga kelmasa, to\'lov qabul qilinsa va baho qo\'yilsa xabar; qarz, davomat, baholar va jadval — botda.') },
   { icon: 'building', title: tr('Filiallar'), text: tr('Bir nechta manzil: har filial bo\'yicha guruh, kassa va hisobot; xodim faqat o\'z filialini ko\'radi.') },
   { icon: 'upload', title: tr('Excel\'dan import'), text: tr('Eski ro\'yxatni CSV yoki Excel\'dan ko\'chiring: ustunlar o\'zi moslashadi, takrorlar oldindan ko\'rinadi.') },
