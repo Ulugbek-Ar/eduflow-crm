@@ -363,3 +363,21 @@ Qoidalar (halol): filialga cheklangan administrator filial qo'sha olmaydi, butun
 va JSON zaxirani import qila olmaydi; markazda kamida bitta filialsiz faol administrator qoladi (server va ilova
 himoyasi). Filialsiz to'lovlar (masalan, umumiy xarajat) faqat butun markazni ko'radigan xodimga ko'rinadi.
 Mijoz to'lovining filiali avtomatik: o'qish guruhining, bo'lmasa o'quvchining filiali (Payme/Click ham shunday).
+
+## Qo'shimcha muhit o'zgaruvchilari (v1.3.2)
+
+| O'zgaruvchi | Nima uchun |
+| --- | --- |
+| `VITE_BILLING_DETAILS` | Obuna to'lovi rekvizitlari (masalan: `Click/Payme: 8600 … · MChJ "…" , STIR …`). Markaz administratori Sozlamalar → Tarif'da ko'radi va "To'lov qildim" yuboradi; siz sotuvchi panelida (`/owner`) tasdiqlaysiz — tarif va muddat o'zi yangilanadi. |
+| `VITE_YANDEX_METRIKA_ID` | Landing statistikasi (Yandex Metrika hisoblagichi raqami). Bo'sh — o'chiq. Maqsad: `apply` (ariza). Ilova ichida ishlamaydi. |
+
+Xatolar: markaz xodimlari brauzerida yuz bergan xatolar sotuvchi panelidagi "Xatolar" bo'limida (30 kun).
+
+### Ota-onalar kabineti (v1.3.2)
+
+```bash
+supabase functions deploy parent --no-verify-jwt
+```
+
+O'quvchi kartasi → "Kabinet havolasi" — havolani ota-onaga yuboring. Havola maxfiy (48 belgili token); yangisi yaratilsa
+yoki "Havolani bekor qilish" bosilsa, eskisi ishlamaydi.

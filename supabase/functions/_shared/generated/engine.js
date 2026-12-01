@@ -120,6 +120,8 @@ function rowToExam(r) {
 		createdAt: String(r.created_at ?? (/* @__PURE__ */ new Date()).toISOString())
 	};
 	if (opt(r.updated_at)) e.updatedAt = String(r.updated_at);
+	if (r.kind === "homework") e.kind = "homework";
+	if (typeof r.note === "string" && r.note) e.note = r.note;
 	return e;
 }
 var isLiveTransactionRow = (r) => r.is_test !== true;
@@ -487,7 +489,8 @@ var DEFAULT_SETTINGS = {
 	autoRemindLang: "uz",
 	telegramBot: "",
 	botAbsenceAlerts: true,
-	botPaymentAlerts: true
+	botPaymentAlerts: true,
+	botGradeAlerts: true
 };
 COURSES[0], COURSES[1], COURSES[2], COURSES[3], COURSES[4], COURSES[5];
 // src/utils/guards.ts
@@ -549,7 +552,8 @@ function sanitizeSettings(value) {
 		autoRemindLang: raw.autoRemindLang === "ru" ? "ru" : "uz",
 		telegramBot: typeof raw.telegramBot === "string" && /^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(raw.telegramBot) ? raw.telegramBot : "",
 		botAbsenceAlerts: raw.botAbsenceAlerts !== false,
-		botPaymentAlerts: raw.botPaymentAlerts !== false
+		botPaymentAlerts: raw.botPaymentAlerts !== false,
+		botGradeAlerts: raw.botGradeAlerts !== false
 	};
 }
 // src/utils/phone.ts
@@ -735,7 +739,14 @@ function customerReports(rows, customerIds, options) {
 			link: amount > 0 ? paymentLink(settings, customer.phone, amount, options.lang, customer.id) : null,
 			currency: settings.currency,
 			debtParts: amount > 0 ? debtParts(debt?.ledgers ?? [], options.lang) : [],
-			grades: exams.filter((e) => id in e.scores).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((e) => ({
+			homework: exams.filter((e) => e.kind === "homework" && own.some((x) => x.groupId === e.groupId)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((e) => ({
+				title: e.title,
+				due: e.date,
+				note: e.note ?? "",
+				done: e.scores[id] === 1,
+				group: groupName(e.groupId)
+			})),
+			grades: exams.filter((e) => e.kind !== "homework" && id in e.scores).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((e) => ({
 				title: e.title,
 				date: e.date,
 				score: e.scores[id],

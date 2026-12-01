@@ -17,6 +17,7 @@ export const SPA_ROUTES = [
   { path: 'privacy', label: 'Maxfiylik siyosati', noindex: false },
   { path: 'terms', label: 'Foydalanish shartlari', noindex: false },
   { path: 'owner', label: 'Sotuvchi paneli', noindex: true },
+  { path: 'parent', label: 'Ota-onalar kabineti', noindex: true },
 ]
 
 const unescapeHtml = (value) => value.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&amp;', '&')

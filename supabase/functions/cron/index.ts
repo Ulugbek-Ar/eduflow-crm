@@ -178,13 +178,17 @@ async function outboxOrg(sb: SupabaseClient, orgId: string, items: OutboxItem[],
   const groupIds = [...new Set(items.map((i) => String(i.payload.group_id ?? '')).filter(Boolean))]
   const dates = [...new Set(items.filter((i) => i.kind === 'absence').map((i) => String(i.payload.date ?? '').slice(0, 10)).filter(Boolean))]
   const txIds = [...new Set(items.filter((i) => i.kind === 'payment').map((i) => String(i.payload.transaction_id ?? '')).filter(Boolean))]
-  const [customers, groups, attendance, transactions, chats] = await Promise.all([
+  const examIds = [...new Set(items.filter((i) => i.kind === 'grade').map((i) => String(i.payload.exam_id ?? '')).filter(Boolean))]
+  const [customers, groups, attendance, transactions, chats, exams] = await Promise.all([
     select(sb.from('customers').select('id, name').eq('organization_id', orgId).is('deleted_at', null).in('id', ids)),
     select(sb.from('groups').select('id, name').eq('organization_id', orgId).in('id', groupIds.length ? groupIds : [''])),
     select(sb.from('attendance').select('group_id, customer_id, date, status').eq('organization_id', orgId).in('customer_id', ids).in('date', dates.length ? dates : ['1970-01-01'])),
     select(sb.from('transactions').select('id, status, deleted_at').eq('organization_id', orgId).in('id', txIds.length ? txIds : [''])),
     chatsOf(sb, orgId, ids),
+    examIds.length ? select(sb.from('exams').select('id, scores').eq('organization_id', orgId).in('id', examIds)) : Promise.resolve([] as Row[]),
   ])
+  // Ball hali o'sha (o'qituvchi tuzatmagan, imtihon o'chirilmagan)
+  const examScores = new Map(exams.map((e) => [String(e.id), (isRecord(e.scores) ? e.scores : {}) as Record<string, unknown>]))
   // To'lov xabarida qolgan qarz: shu o'quvchilar bo'yicha ilova bilan bir xil hisob (engine). Xato bo'lsa — qoldiqsiz xabar
   const payers = [...new Set(items.filter((i) => i.kind === 'payment').map((i) => i.customerId))]
   const balances = new Map<string, { debt: number; advance: number }>()
@@ -214,13 +218,15 @@ async function outboxOrg(sb: SupabaseClient, orgId: string, items: OutboxItem[],
     now,
     today: tashkentNow(now).toISOString().slice(0, 10),
     currency: settings.currency === 'USD' ? 'USD' : 'UZS',
-    enabled: { absence: settings.botAbsenceAlerts !== false, payment: settings.botPaymentAlerts !== false },
+    enabled: { absence: settings.botAbsenceAlerts !== false, payment: settings.botPaymentAlerts !== false, grade: settings.botGradeAlerts !== false },
     customers: new Map(customers.map((c) => [String(c.id), String(c.name)])),
     groups: new Map(groups.map((g) => [String(g.id), String(g.name)])),
     balances,
     chats,
     stillValid: (item) =>
-      item.kind === 'absence'
+      item.kind === 'grade'
+        ? examScores.get(String(item.payload.exam_id ?? ''))?.[item.customerId] === item.payload.score
+        : item.kind === 'absence'
         ? absent.has(`${item.customerId}|${String(item.payload.group_id ?? '')}|${String(item.payload.date ?? '').slice(0, 10)}`)
         : paid.has(String(item.payload.transaction_id ?? '')),
     send: (chatId, text, lang) => api.sendMessage(chatId, text, null, lang),

@@ -233,3 +233,24 @@ describe('Kunlik zaxira (server) -> JSON zaxira', () => {
     expect(backupToData(null).customers).toEqual([])
   })
 })
+
+describe('Imtihonlar: optimistik qulf (bulut)', () => {
+  const exam = { id: 'ex1', groupId: 'g1', title: 'Test', date: '2026-11-20', maxScore: 100, scores: { c1: 80 }, createdAt: '2026-11-20T08:00:00.000Z', updatedAt: '2026-11-20T09:00:00.000Z' }
+
+  it('boshqa xodim shu imtihonni o\'zgartirgan — ustidan yozilmaydi (SyncConflictError)', async () => {
+    const calls: Call[] = []
+    setClient(fakeClient(calls, { exams: [{ id: 'ex1', updated_at: '2026-11-20T09:30:00.000Z' }] }))
+    const sync = new CloudSync('org-1', [])
+    await expect(sync.list('exams', [exam], [{ ...exam, scores: { c1: 90 } }])).rejects.toBeInstanceOf(SyncConflictError)
+    expect(calls.filter((c) => c.op === 'upsert')).toEqual([])
+  })
+
+  it('o\'zimiz yaratgan imtihonni keyin tahrirlash — konflikt emas (server versiyasi eslab qolinadi)', async () => {
+    const calls: Call[] = []
+    setClient(fakeClient(calls, { exams: [{ id: 'ex1', updated_at: '2026-11-20T10:00:00.000Z' }] }))
+    const sync = new CloudSync('org-1', [])
+    await sync.list('exams', [], [exam])
+    await sync.list('exams', [exam], [{ ...exam, scores: { c1: 95 } }])
+    expect(calls.filter((c) => c.op === 'upsert')).toHaveLength(2)
+  })
+})

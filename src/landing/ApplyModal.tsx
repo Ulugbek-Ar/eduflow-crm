@@ -11,6 +11,7 @@ import { Input, Textarea } from '../components/ui/Input'
 import { Modal } from '../components/ui/Modal'
 import { applyMessage, EMPTY_APPLY_FORM, mailtoUrl, telegramShareUrl, telUrl, validateApply } from './apply'
 import type { ApplyErrors, ApplyForm } from './apply'
+import { trackGoal } from './analytics'
 
 async function copy(text: string): Promise<boolean> {
   try {
@@ -49,7 +50,10 @@ export function ApplyModal({ onClose, contacts = SUPPORT_CONTACTS, siteUrl = '' 
     event.preventDefault()
     const next = validateApply(form)
     setErrors(next)
-    if (Object.keys(next).length === 0) setReady(true)
+    if (Object.keys(next).length === 0) {
+      setReady(true)
+      trackGoal('apply')
+    }
   }
 
   const copyMessage = async () => {

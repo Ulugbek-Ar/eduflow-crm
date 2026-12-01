@@ -347,6 +347,54 @@ export async function loadSnapshot(org: CloudOrg, role: Role = 'admin'): Promise
   }
 }
 
+// ===== Ota-onalar kabineti havolasi (parent_links) =====
+export async function createParentLink(customerId: string): Promise<string> {
+  const { data, error } = await getClient().rpc('create_parent_link', { p_customer: customerId })
+  fail(error)
+  return String(data)
+}
+
+export async function revokeParentLink(customerId: string): Promise<void> {
+  const { error } = await getClient().rpc('revoke_parent_link', { p_customer: customerId })
+  fail(error)
+}
+
+// ===== Xatolar jurnali (sotuvchi paneli) =====
+export async function reportClientError(r: { message: string; stack: string; url: string; userAgent: string; version: string }): Promise<void> {
+  await getClient().rpc('report_client_error', { p_message: r.message, p_stack: r.stack, p_url: r.url, p_user_agent: r.userAgent, p_version: r.version })
+}
+
+// ===== Obuna to'lovi so'rovi (markaz -> sotuvchi) =====
+export type BillingMethod = 'click' | 'payme' | 'transfer' | 'cash'
+export interface BillingRequest {
+  id: number
+  createdAt: string
+  plan: 'standard' | 'pro'
+  months: number
+  method: BillingMethod
+  status: 'pending' | 'confirmed' | 'rejected'
+  handledAt?: string
+}
+
+export async function requestSubscriptionPayment(input: { plan: 'standard' | 'pro'; months: number; method: BillingMethod; note: string }): Promise<void> {
+  const { error } = await getClient().rpc('request_subscription_payment', { p_plan: input.plan, p_months: input.months, p_method: input.method, p_note: input.note })
+  fail(error)
+}
+
+export async function myBillingRequests(): Promise<BillingRequest[]> {
+  const { data, error } = await getClient().rpc('my_billing_requests')
+  fail(error)
+  return ((data ?? []) as Row[]).map((r) => ({
+    id: Number(r.id),
+    createdAt: String(r.created_at),
+    plan: r.plan as BillingRequest['plan'],
+    months: Number(r.months),
+    method: r.method as BillingMethod,
+    status: r.status as BillingRequest['status'],
+    ...(r.handled_at ? { handledAt: String(r.handled_at) } : {}),
+  }))
+}
+
 // ===== Kunlik avtomatik zaxira (serverda, 7 kun) =====
 export interface CloudBackupInfo {
   id: number
@@ -556,6 +604,33 @@ export class CloudSync {
     }
   }
 
+  // v1.3: imtihon (ballari bilan) — savatchasiz, lekin optimistik qulf bilan: ikki xodim bir imtihonni bir vaqtda
+  // o'zgartirsa, keyingisi oldingisining ustidan yozmaydi (SyncConflictError -> serverdagi holat yuklanadi)
+  private async versionedPlain<T extends { id: string; updatedAt?: string }>(
+    table: 'exams',
+    changes: Changes<T>,
+    toRow: (item: T, org: string) => Row,
+    conflict: string,
+    prev: readonly T[],
+  ) {
+    const before = new Map(prev.map((item) => [item.id, item]))
+    const updated = changes.upserts.filter((item) => before.has(item.id)).map((item) => item.id)
+    let conflicts: string[] = []
+    if (updated.length) {
+      const server = await this.serverVersions(table, updated)
+      conflicts = updated.filter((id) => {
+        if (!server.has(id)) return false
+        const current = server.get(id) ?? null
+        return current !== null && current !== this.versions.get(`${table}:${id}`) && current !== versionMs(before.get(id)?.updatedAt)
+      })
+    }
+    const upserts = changes.upserts.filter((item) => !conflicts.includes(item.id))
+    await this.plain(table, { upserts, removedIds: changes.removedIds }, toRow, conflict)
+    // Server updated_at ni o'zi qo'yadi (trigger) — yangi yozuvlar uchun ham eslab qolinadi (keyingi tahrir konflikt emas)
+    if (upserts.length) for (const [id, version] of await this.serverVersions(table, upserts.map((item) => item.id))) this.versions.set(`${table}:${id}`, version)
+    if (conflicts.length) throw new SyncConflictError(conflicts)
+  }
+
   // Onlayn to'lovlar (Payme/Click Edge Function'lari yozgan kirimlar): shu vaqtdan keyin o'zgarganlari
   async providerPayments(since: string): Promise<StoredData['transactions']> {
     const { data, error } = await getClient()
@@ -592,7 +667,7 @@ export class CloudSync {
         return this.plain('branches', diffById(prev as StoredData['branches'], next as StoredData['branches']), branchToRow, 'organization_id,id')
       // Imtihon (ballari bilan) — bitta qator; o'chirilsa butunlay
       case 'exams':
-        return this.plain('exams', diffById(prev as StoredData['exams'], next as StoredData['exams']), examToRow, 'organization_id,id')
+        return this.versionedPlain('exams', diffById(prev as StoredData['exams'], next as StoredData['exams']), examToRow, 'organization_id,id', prev as StoredData['exams'])
       default:
         return this.plain(
           'lesson_exceptions',
@@ -618,7 +693,11 @@ export class CloudSync {
 }
 
 // ===== Jurnal =====
-const CLIENT_EVENTS = new Set(['auth.login', 'auth.logout', 'auth.password', 'data.export', 'data.backup', 'session.revoke', 'reminder.sent', 'import.run', 'import.undo'])
+// Davomat, darslar va baholar uchun server trigger'i yo'q — ilova yozadi (20261130000004_audit_events.sql)
+const CLIENT_EVENTS = new Set([
+  'auth.login', 'auth.logout', 'auth.password', 'data.export', 'data.backup', 'session.revoke', 'reminder.sent', 'import.run', 'import.undo',
+  'attendance.mark', 'lesson.cancel', 'lesson.restore', 'exam.save', 'exam.delete', 'grade.set',
+])
 
 export async function logEvent(action: string, summary: string, entityId?: string): Promise<void> {
   // Ma'lumot o'zgarishlari server triggerlari bilan yoziladi — ikki marta yozmaymiz

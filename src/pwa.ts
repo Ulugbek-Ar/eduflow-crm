@@ -18,6 +18,14 @@ export function subscribePwa(listener: Listener): () => void {
 }
 
 export const updateReady = () => waiting !== null
+
+// iPhone/iPad Safari "O'rnatish" oynasini bermaydi — foydalanuvchiga qo'lda yo'l ko'rsatiladi (Ulashish → Bosh ekranga
+// qo'shish). Allaqachon o'rnatilgan (bosh ekrandan ochilgan) bo'lsa — ko'rsatilmaydi
+export function needsIosInstallHint(nav: Navigator = navigator, standalone = typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches): boolean {
+  const ios = /iphone|ipad|ipod/i.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1)
+  const installed = standalone || (nav as Navigator & { standalone?: boolean }).standalone === true
+  return ios && !installed
+}
 export const canInstall = () => installEvent !== null
 
 // "Yangilash": kutayotgan yangi versiya darhol faollashadi, sahifa qayta yuklanadi

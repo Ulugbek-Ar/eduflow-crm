@@ -53,6 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
   telegramBot: '',
   botAbsenceAlerts: true,
   botPaymentAlerts: true,
+  botGradeAlerts: true,
 }
 
 // [nom, turi, davomiyligi (oy), oylik narx, holati]

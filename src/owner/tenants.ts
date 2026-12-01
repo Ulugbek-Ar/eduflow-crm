@@ -26,10 +26,40 @@ export interface Tenant {
 
 export type TenantPatch = Partial<Pick<Tenant, 'plan' | 'status' | 'trialEndsAt' | 'paidUntil'>>
 
+// Markaz yuborgan obuna to'lovi so'rovi (Sozlamalar -> Tarif -> "To'lov qildim")
+export interface OwnerBillingRequest {
+  id: number
+  createdAt: string
+  organizationId: string
+  organizationName: string
+  requestedBy: string
+  plan: Exclude<PlanId, 'trial'>
+  months: number
+  method: 'click' | 'payme' | 'transfer' | 'cash'
+  note: string
+  status: 'pending' | 'confirmed' | 'rejected'
+}
+
+// Markaz xodimlari brauzerida yuz bergan xato (services/errorReporter.ts)
+export interface OwnerClientError {
+  id: number
+  createdAt: string
+  organizationName: string
+  message: string
+  stack: string
+  url: string
+  userAgent: string
+  version: string
+}
+
 export interface TenantsRepository {
   readonly kind: 'demo' | 'supabase'
   list(): Promise<Tenant[]>
   update(id: string, patch: TenantPatch): Promise<Tenant>
+  billingRequests(): Promise<OwnerBillingRequest[]>
+  // Tasdiqlansa — tarif o'rnatiladi va muddat N oyga uzayadi
+  resolveBillingRequest(id: number, approve: boolean): Promise<void>
+  errors(): Promise<OwnerClientError[]>
 }
 
 const PLAN_IDS = { trial: true, standard: true, pro: true } as const
@@ -91,9 +121,27 @@ export function localTenantsRepository(storage: Storage = localStorage): Tenants
     storage.setItem(OWNER_TENANTS_KEY, JSON.stringify(seed))
     return seed
   }
+  // Demo: bitta kutilayotgan so'rov (tasdiqlash tugmasini ko'rsatish uchun), xatolar — yo'q
+  let requests: OwnerBillingRequest[] = [
+    { id: 1, createdAt: new Date(Date.now() - 3 * 3_600_000).toISOString(), organizationId: 'org-6', organizationName: 'Lingvo Star', requestedBy: 'Administrator', plan: 'standard', months: 3, method: 'click', note: 'Click orqali to\'landi', status: 'pending' },
+  ]
   return {
     kind: 'demo',
     list: async () => read(),
+    billingRequests: async () => requests,
+    resolveBillingRequest: async (id, approve) => {
+      const request = requests.find((r) => r.id === id && r.status === 'pending')
+      if (!request) throw new Error('So\'rov topilmadi')
+      requests = requests.map((r) => (r.id === id ? { ...r, status: approve ? 'confirmed' : 'rejected' } : r))
+      if (!approve) return
+      const list = read()
+      const target = list.find((t) => t.id === request.organizationId)
+      if (!target) return
+      const base = Math.max(Date.now(), target.paidUntil ? Date.parse(target.paidUntil) : 0)
+      const paidUntil = new Date(base + request.months * 30 * DAY).toISOString()
+      storage.setItem(OWNER_TENANTS_KEY, JSON.stringify(list.map((t) => (t.id === target.id ? { ...t, plan: request.plan, paidUntil } : t))))
+    },
+    errors: async () => [],
     update: async (id, patch) => {
       const list = read()
       const target = list.find((t) => t.id === id)

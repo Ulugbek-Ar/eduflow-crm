@@ -2,6 +2,58 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/) ruhida, versiyalar — [SemVer](https://semver.org/).
 
+## [1.3.2] — 2026-12-01 · ma'lumot sxemasi v13
+
+### Qo'shildi
+
+- **Ota-onalar veb-kabineti** (`/parent?t=…`): o'quvchi kartasida "Kabinet havolasi" — ota-ona brauzerda (Telegram'siz)
+  farzandining qarzi (onlayn to'lash tugmasi bilan), davomati, baholari, uy vazifalari va jadvalini ko'radi. Kirishsiz,
+  faqat ko'rish; yangi havola eskisini bekor qiladi. Edge Function `parent`, jadval `parent_links`.
+- **Uy vazifalari**: guruh kartasi → "Uy vazifalari" (nomi, matni, muddati, kim bajardi). O'qituvchi o'z guruhida.
+- **Sertifikat**: o'quvchi kartasida har guruh bo'yicha kursni tamomlaganlik sertifikati (A4 albom, davomat va o'rtacha baho
+  bilan).
+- **Obunani to'lash**: Sozlamalar → Tarif — rekvizitlar (`VITE_BILLING_DETAILS`) va "To'lov qildim" so'rovi (muddati
+  tugagan bo'lsa ham). Sotuvchi panelida "Obuna to'lovlari": tasdiqlansa tarif va muddat o'zi yangilanadi.
+- **Xatolarni kuzatish**: bulutda xodim brauzerida yuz bergan xato sotuvchi panelidagi "Xatolar"da (30 kun).
+- **Bulutli rejim internetsiz ochiladi**: oxirgi holat shu brauzerda (xodim bo'yicha, 14 kun); chiqishda o'chiriladi.
+- **Amallar jurnali (bulut)**: davomat, bekor qilingan darslar, imtihon va baholar ham yoziladi.
+- **Landing statistikasi** (ixtiyoriy): `VITE_YANDEX_METRIKA_ID` — Yandex Metrika, "ariza" maqsadi; ilova ichida ishlamaydi.
+
+### Tezlik
+
+- Demo markaz ma'lumoti alohida oqimda (Web Worker) yaratiladi; bo'limlar kodi bittadan, brauzer bo'sh paytda oldindan
+  yuklanadi. `/app?demo=1` (telefon): Lighthouse unumdorligi 76 → 85, TBT ~550 → ~280 ms.
+
+### Tuzatildi
+
+- Oy boshida (joriy oyda hali dars o'tmagan) guruh davomati bo'sh oy bilan ochilardi — endi o'tgan oy.
+- Testlar oyning 1–9-kunlari yiqilardi (qarz to'lov muddatiga bog'liq) — sana qat'iy belgilandi.
+
+### Server (`supabase db push`, so'ng `supabase functions deploy parent cron telegram`)
+
+- `20261130000004_audit_events.sql`, `20261130000005_errors_billing.sql`, `20261130000006_parent_links.sql`,
+  `20261130000007_homework.sql`.
+
+## [1.3.1] — 2026-11-30 · ma'lumot sxemasi v13
+
+### Qo'shildi
+
+- **Baho qo'yilganda ota-onaga xabar** (Telegram bot): «Mock test 2» — 7.5/9 (guruh). Yangi yoki o'zgargan ball navbatga
+  tushadi; yuborishdan oldin ball hali o'shami — tekshiriladi. Sozlamalar → Telegram bot → "Baho qo'yilganda".
+  Migratsiya `20261130000003_grade_alerts.sql`.
+- **Baholar eksporti**: guruh kartasi → Baholar → CSV yoki Excel (o'quvchi × imtihon, o'rtacha foiz); jurnalga yoziladi.
+- **iPhone'ga o'rnatish yo'riqnomasi**: Safari'da profil menyusida "Ilovani o'rnatish" — Ulashish → Bosh ekranga qo'shish.
+- **Landing va Yordam**: imtihon va baholar, internetsiz ishlash va avtomatik zaxira; yangi savollar ("Internet uzilsa
+  nima bo'ladi?", "Ilovani telefonga qanday o'rnataman?", "Imtihon va baholarni qayerda yuritaman?").
+
+### Tuzatildi
+
+- **Bulut: imtihonlarda optimistik qulf.** Ikki xodim bir imtihonni bir vaqtda o'zgartirsa, keyingisi oldingisining
+  ustidan yozmaydi — serverdagi holat yuklanadi.
+- **Bosh sahifa: "Bugungi darslar" kartasi kech paydo bo'lib grafiklarni siljitardi** (telefonda CLS 0,25). Endi u
+  sahifa bilan birga chiziladi, CLS 0 bo'ldi.
+- Landing'da davomat holatlari eskicha edi ("kechikdi, sababli") — endi "keldi yoki kelmadi".
+
 ## [1.3.0] — 2026-11-30 · ma'lumot sxemasi v13
 
 ### Qo'shildi

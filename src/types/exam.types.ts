@@ -12,6 +12,12 @@ export interface Exam {
   scores: Record<string, number>
   createdAt: string
   updatedAt?: string
+  // v1.3.2: 'homework' — uy vazifasi (date — topshirish muddati, note — vazifa matni, scores[id] = 1 — bajardi).
+  // Bo'lmasa — imtihon
+  kind?: 'homework'
+  note?: string
 }
 
-export type ExamInput = Pick<Exam, 'groupId' | 'title' | 'date' | 'maxScore'>
+export type ExamInput = Pick<Exam, 'groupId' | 'title' | 'date' | 'maxScore'> & Pick<Exam, 'kind' | 'note'>
+
+export const isHomework = (e: Pick<Exam, 'kind'>) => e.kind === 'homework'

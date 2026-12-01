@@ -6,11 +6,13 @@ import { can as roleCan, readOnlyAllows } from '../auth/permissions'
 import type { Permission } from '../auth/permissions'
 import * as cloudApi from '../data/supabase'
 import type { CloudOrg, CloudProfile } from '../data/supabase'
+import { clearCloudCache, loadCachedAuth, saveCachedAuth } from '../data/offlineCache'
 import { AuthContext } from '../hooks/useAuth'
 import type { ActionResult, AuthContextValue } from '../hooks/useAuth'
 import { useToast } from '../hooks/useToast'
 import { tr } from '../i18n'
 import { setAuditBackend } from '../services/audit.service'
+import { setErrorSink } from '../services/errorReporter'
 import { validatePassword } from '../services/auth.service'
 import { openDemoWorkspace } from '../services/demo.service'
 import { loadDemoData } from '../services/demo/load'
@@ -40,9 +42,14 @@ async function fetchCloudState(): Promise<Loaded> {
     const profile = await cloudApi.ensureOrganization()
     if (!profile || profile.status !== 'active') return { loading: false, profile: null, staff: [], org: null, connectionError: false }
     const [staff, org] = await Promise.all([cloudApi.loadStaff(), cloudApi.loadOrganization()])
+    // Keyingi safar internetsiz ochilishi uchun (data/offlineCache.ts)
+    if (org) saveCachedAuth({ profile, staff, org })
     return { loading: false, profile, staff, org, connectionError: false }
   } catch {
-    // Internet yo'q yoki server javob bermadi: bu "chiqib ketish" emas — seans brauzerda saqlangan
+    // Internet yo'q yoki server javob bermadi: bu "chiqib ketish" emas — seans brauzerda saqlangan.
+    // Shu brauzerda oxirgi holat bo'lsa — u bilan ochiladi (internet qaytgach yangilanadi)
+    const cached = loadCachedAuth()
+    if (cached) return { loading: false, profile: cached.profile, staff: cached.staff, org: cached.org, connectionError: true }
     return { loading: false, profile: null, staff: [], org: null, connectionError: true }
   }
 }
@@ -80,6 +87,8 @@ export function CloudAuthProvider({ children }: { children: ReactNode }) {
     load()
     const { data } = cloudApi.getClient().auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') setState((s) => ({ ...s, recovery: true }))
+      // Seans tugadi (boshqa tabda chiqildi yoki xodim bloklandi) — brauzerdagi nusxa ham o'chadi
+      if (event === 'SIGNED_OUT') clearCloudCache()
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') load()
     })
     const tick = window.setInterval(() => setNow(Date.now()), MINUTE)
@@ -101,6 +110,14 @@ export function CloudAuthProvider({ children }: { children: ReactNode }) {
   }, [state.connectionError])
 
   const { profile, staff, org } = state
+
+  // Kirgan xodimda yuz bergan xato sotuvchi panelidagi "Xatolar"ga (internetsiz bo'lsa — yo'qoladi, bu muhim emas)
+  const signedIn = Boolean(profile)
+  useEffect(() => {
+    if (!signedIn) return
+    setErrorSink((report) => cloudApi.reportClientError(report))
+    return () => setErrorSink(null)
+  }, [signedIn])
   const access = computeAccess(org?.subscription ?? NO_SUBSCRIPTION, now)
   const allowed = (permission: Permission) => roleCan(profile?.role, permission) && (!access.readOnly || readOnlyAllows(permission))
 
@@ -130,6 +147,8 @@ export function CloudAuthProvider({ children }: { children: ReactNode }) {
       return { ok: true }
     },
     logout: () => {
+      // Umumiy kompyuterda markaz ma'lumoti brauzerda qolmasin
+      clearCloudCache()
       cloudApi.signOut('local').finally(() => setState((s) => ({ ...s, profile: null, staff: [], org: null, recovery: false })))
     },
     setupAdmin: async () => ({ ok: false, error: tr('Bulutli rejimda ro\'yxatdan o\'tish email orqali') }),
@@ -256,6 +275,8 @@ export function CloudAuthProvider({ children }: { children: ReactNode }) {
       sendPasswordReset: (email) => run(() => cloudApi.sendPasswordReset(email), false),
       importLocal: (data) => run(() => cloudApi.importBackup(data), false),
       listBackups: () => cloudApi.listBackups(),
+      requestPayment: (input) => run(() => cloudApi.requestSubscriptionPayment(input), false),
+      billingRequests: () => cloudApi.myBillingRequests(),
       fetchBackup: (id) => cloudApi.fetchBackup(id),
       connectionError: state.connectionError,
       retry: () => {

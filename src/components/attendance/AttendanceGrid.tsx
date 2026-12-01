@@ -25,10 +25,16 @@ export function AttendanceGrid({ groupId }: { groupId: string }) {
   const can = useCan()
   const today = useToday()
   const narrow = useMediaQuery('(max-width: 640px)')
-  const [period, setPeriod] = useState(today.slice(0, 7))
+  const group = getGroup(groupId)
+  // Oy boshida (joriy oyda hali dars o'tmagan) — o'tgan oy ochiladi: oxirgi darslar davomati ko'rinsin
+  const [period, setPeriod] = useState(() => {
+    const current = today.slice(0, 7)
+    if (!group) return current
+    const { from } = monthBounds(current)
+    return lessonDates(group, from, today, lessonExceptions, today).length > 0 ? current : shiftPeriod(current, -1)
+  })
   const [view, setView] = useState<'lesson' | 'month'>('lesson')
   const [focus, setFocus] = useState<[number, number]>([0, -1])
-  const group = getGroup(groupId)
   const [pickedDate, setPickedDate] = useState('')
   if (!group) return null
 

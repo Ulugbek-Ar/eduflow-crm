@@ -1,5 +1,5 @@
 // Xabarlar navbati (notification_outbox) — sof mantiq (Deno va Vitest'da bir xil). Cron har 5 daqiqada chaqiradi:
-// dars qoldirildi / to'lov qabul qilindi xabarlarini ota-onaning Telegram chatlariga, o'zi tanlagan tilda yuboradi.
+// dars qoldirildi / to'lov qabul qilindi / baho qo'yildi xabarlarini ota-onaning Telegram chatlariga, o'zi tanlagan tilda yuboradi.
 import { notificationText } from './telegram.ts'
 import type { Balance, Lang, TelegramResult } from './telegram.ts'
 
@@ -12,7 +12,7 @@ export const OUTBOX_STALE_MS = 3 * 86_400_000
 export interface OutboxItem {
   id: number
   customerId: string
-  kind: 'absence' | 'payment'
+  kind: 'absence' | 'payment' | 'grade'
   payload: Record<string, unknown>
   createdAt: string
   attempts: number
@@ -23,7 +23,7 @@ export interface OutboxContext {
   // Toshkent bo'yicha bugun (YYYY-MM-DD): "bugun darsga kelmadi"
   today: string
   currency: string
-  enabled: { absence: boolean; payment: boolean }
+  enabled: { absence: boolean; payment: boolean; grade: boolean }
   // O'chirilmagan o'quvchilar: id -> ism
   customers: ReadonlyMap<string, string>
   groups: ReadonlyMap<string, string>
@@ -51,7 +51,7 @@ export function isOutboxItem(value: unknown): value is OutboxItem {
   return (
     typeof v.id === 'number' &&
     typeof v.customerId === 'string' &&
-    (v.kind === 'absence' || v.kind === 'payment') &&
+    (v.kind === 'absence' || v.kind === 'payment' || v.kind === 'grade') &&
     typeof v.payload === 'object' &&
     v.payload !== null &&
     typeof v.createdAt === 'string' &&

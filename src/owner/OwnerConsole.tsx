@@ -21,6 +21,7 @@ import { isCloudEnabled } from '../data/config'
 import { cloudTenantsRepository, ownerSignIn } from './cloudTenants'
 import { extendPatch, localTenantsRepository, monthlyRevenue, tenantDaysLeft, tenantEnd } from './tenants'
 import type { Tenant, TenantsRepository } from './tenants'
+import { OwnerOps } from './OwnerOps'
 import '../landing/landing.css'
 
 // Sotuvchi paneli paroli: VITE_OWNER_PASSWORD_HASH = "tuz:xesh" (npm run owner:password bilan yasaladi).
@@ -123,13 +124,14 @@ function Console({ repo }: { repo: TenantsRepository }) {
   const [query, setQuery] = useState('')
   const [now] = useState(Date.now)
 
+  const [reloads, setReloads] = useState(0)
   useEffect(() => {
     let alive = true
     repo.list().then((list) => alive && setTenants(list))
     return () => {
       alive = false
     }
-  }, [repo])
+  }, [repo, reloads])
 
   const apply = async (tenant: Tenant, patch: Parameters<TenantsRepository['update']>[1], message: string) => {
     const next = await repo.update(tenant.id, patch)
@@ -274,6 +276,7 @@ function Console({ repo }: { repo: TenantsRepository }) {
             </table>
           </div>
         </section>
+        <OwnerOps repo={repo} onTenantsChanged={() => setReloads((n) => n + 1)} />
       </main>
     </div>
   )

@@ -50,6 +50,10 @@ const PHRASES: ReadonlyArray<readonly [string, string]> = [
   ['Proyektor va o\'quv jihozlari', 'Проектор и учебное оборудование'],
   ['Maosh:', 'Зарплата:'],
   ['Oylik nazorat', 'Ежемесячный контроль'],
+  ['Uy vazifasi: 1-mavzu mashqlari', 'Домашнее задание: упражнения по теме 1'],
+  ['Uy vazifasi: 2-mavzu', 'Домашнее задание: тема 2'],
+  ['Darslikdagi 1–10 mashqlar', 'Упражнения 1–10 из учебника'],
+  ['Yangi so\'zlarni yodlash va 3 ta gap tuzish', 'Выучить новые слова и составить 3 предложения'],
   ['O\'qituvchi kasal', 'Преподаватель болеет'],
   ['Bayram:', 'Праздник:'],
   ['Yangi yil', 'Новый год'],
@@ -99,6 +103,6 @@ export function russianDemo(data: StoredData): StoredData {
     groups: data.groups.map((g) => ({ ...g, name: t(g.name), room: t(g.room) })),
     lessonExceptions: data.lessonExceptions.map((e) => ({ ...e, reason: t(e.reason) })),
     branches: data.branches.map((b) => ({ ...b, name: t(b.name), address: t(b.address) })),
-    exams: data.exams.map((e) => ({ ...e, title: t(e.title) })),
+    exams: data.exams.map((e) => ({ ...e, title: t(e.title), ...(e.note ? { note: t(e.note) } : {}) })),
   }
 }

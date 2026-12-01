@@ -87,3 +87,43 @@
   border-bottom: 0;
   color: var(--text-muted);
 }
+
+.grades-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Uy vazifalari */
+.homework-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.homework-item {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
+.homework-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 8px;
+}
+
+.homework-note {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.homework-students {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}

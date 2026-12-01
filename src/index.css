@@ -5053,3 +5053,164 @@ ol.steps-list {
   flex-wrap: wrap;
   font-size: 0.88rem;
 }
+
+/* Sotuvchi paneli: obuna so'rovlari va xatolar */
+.owner-actions {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.owner-errors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.owner-errors .link-btn {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.owner-stack {
+  margin: 6px 0 0;
+  padding: 10px;
+  max-height: 260px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Sozlamalar -> Tarif: obunani to'lash */
+.billing {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.billing h3 {
+  margin: 0;
+}
+
+.billing-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.billing-total {
+  margin: 0;
+  font-weight: 600;
+}
+
+.billing-history {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.88rem;
+}
+
+/* Sertifikat (A4 albom, chop etish) */
+.certificate {
+  box-sizing: border-box;
+  min-height: 180mm;
+  padding: 14mm 18mm;
+  border: 3px double #4f46e5;
+  outline: 1px solid #4f46e5;
+  outline-offset: -8px;
+  display: grid;
+  gap: 6mm;
+  align-content: start;
+  text-align: center;
+  color: #0f172a;
+  background: #fff;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.certificate-head {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  font-size: 15pt;
+}
+
+.certificate-logo {
+  max-height: 16mm;
+  max-width: 40mm;
+  object-fit: contain;
+}
+
+.certificate h1 {
+  margin: 4mm 0 0;
+  font-size: 34pt;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #4f46e5;
+}
+
+.certificate-lead,
+.certificate-text {
+  margin: 0;
+  font-size: 13pt;
+}
+
+.certificate-name {
+  margin: 0;
+  font-size: 26pt;
+  font-weight: 700;
+  border-bottom: 1px solid #94a3b8;
+  padding-bottom: 2mm;
+  justify-self: center;
+  min-width: 60%;
+}
+
+.certificate-facts {
+  display: flex;
+  justify-content: center;
+  gap: 14mm;
+  margin: 0;
+}
+
+.certificate-facts dt {
+  font-size: 9pt;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.certificate-facts dd {
+  margin: 1mm 0 0;
+  font-size: 13pt;
+  font-weight: 600;
+}
+
+.certificate-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 12mm;
+  align-items: end;
+  margin-top: 10mm;
+  text-align: left;
+}
+
+.certificate-line {
+  display: block;
+  border-bottom: 1px solid #0f172a;
+  height: 10mm;
+  margin-bottom: 1mm;
+}
+
+.certificate-meta {
+  display: grid;
+  text-align: right;
+}

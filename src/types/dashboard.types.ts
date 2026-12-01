@@ -37,7 +37,7 @@ export type ModalState =
   | { type: 'import' }
   | null
 
-export type GroupTab = 'students' | 'attendance' | 'grades' | 'payments'
+export type GroupTab = 'students' | 'attendance' | 'grades' | 'homework' | 'payments'
 
 export type ModalType = NonNullable<ModalState>['type']
 
@@ -82,4 +82,6 @@ export interface Settings {
   telegramBot: string
   botAbsenceAlerts: boolean
   botPaymentAlerts: boolean
+  // v1.3: baho qo'yilganda ota-onaga xabar
+  botGradeAlerts: boolean
 }

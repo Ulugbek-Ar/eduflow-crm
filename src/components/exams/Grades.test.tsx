@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { createMockCourses } from '../../constants/mockData'
 import { readJson, STORAGE_KEYS } from '../../services/storage.service'
 import { makeCustomer, renderSignedIn } from '../../test/helpers'
@@ -28,6 +28,12 @@ async function openGrades(exams: Exam[] = []) {
   await view.user.click(within(drawer).getByRole('tab', { name: 'Baholar' }))
   return { ...view, drawer }
 }
+
+// jsdom: fayl yuklab olish (Blob URL)
+beforeAll(() => {
+  URL.createObjectURL = () => 'blob:test'
+  URL.revokeObjectURL = () => undefined
+})
 
 describe('Imtihonlar va baholar', () => {
   it('imtihon qo\'shiladi, ball yoziladi (vergul ham), o\'rtacha foizda; maksimumdan katta ball rad etiladi', async () => {
@@ -65,6 +71,9 @@ describe('Imtihonlar va baholar', () => {
     const { user, drawer } = await openGrades([exam])
     // Guruh o'rtachasi: 70%
     expect(within(drawer).getByText('70,0%')).toBeTruthy()
+    // Eksport: jurnalga yoziladi
+    await user.click(within(drawer).getByRole('button', { name: 'CSV' }))
+    expect(JSON.stringify(readJson('apex:audit') ?? [])).toContain('Baholar: IELTS — kechki — CSV')
     await user.click(within(drawer).getByRole('button', { name: 'Tahrirlash: Test' }))
     const form = within(drawer).getByRole('form', { name: 'Imtihonni tahrirlash' })
     const title = within(form).getByLabelText(/Nomi/)
@@ -75,5 +84,22 @@ describe('Imtihonlar va baholar', () => {
     await user.click(within(drawer).getByRole('button', { name: 'O\'chirish: Oylik nazorat' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'O\'chirish' }))
     expect(storedExams()).toEqual([])
+  })
+
+  it('uy vazifasi: beriladi, kim bajargani belgilanadi; baholar jadvaliga kirmaydi', async () => {
+    const view = await openGrades()
+    const { user, drawer } = view
+    await user.click(within(drawer).getByRole('tab', { name: 'Uy vazifalari' }))
+    await user.click(within(drawer).getByRole('button', { name: 'Vazifa berish' }))
+    const form = within(drawer).getByRole('form', { name: 'Yangi vazifa' })
+    await user.type(within(form).getByLabelText(/Nomi/), '5-dars mashqlari')
+    await user.click(within(form).getByRole('button', { name: 'Saqlash' }))
+    expect(storedExams()).toMatchObject([{ title: '5-dars mashqlari', kind: 'homework', maxScore: 1, scores: {} }])
+    const done = within(drawer).getByRole('group', { name: 'Kim bajardi: 5-dars mashqlari' })
+    await user.click(within(done).getByLabelText('Aziza Karimova'))
+    expect(storedExams()[0].scores).toEqual({ c1: 1 })
+    expect(within(drawer).getByText(/Bajardi: 1 \/ 2/)).toBeTruthy()
+    await user.click(within(drawer).getByRole('tab', { name: 'Baholar' }))
+    expect(within(drawer).getByText('Hali imtihon yo\'q.')).toBeTruthy()
   })
 })

@@ -22,7 +22,7 @@ function context(patch: Partial<OutboxContext> = {}) {
     now: NOW,
     today: '2026-11-08',
     currency: 'UZS',
-    enabled: { absence: true, payment: true },
+    enabled: { absence: true, payment: true, grade: true },
     customers: new Map([
       ['c1', 'Aziza'],
       ['c2', 'Bobur'],
@@ -60,9 +60,21 @@ describe('xabarlar navbati (Telegram bot)', () => {
     ])
   })
 
+  it('baho qo\'yildi: guruh nomi va ball/maksimum bilan; o\'chirilgan sozlamada yoki ball tuzatilgan bo\'lsa — yuborilmaydi', async () => {
+    const grade = item({ id: 5, customerId: 'c2', kind: 'grade', payload: { exam_id: 'ex1', group_id: 'g1', title: 'Oylik nazorat', score: 85, max_score: 100 } })
+    const { ctx, sent } = context()
+    expect(await deliverOutbox([grade], ctx)).toEqual([{ id: 5, done: true, delivered: 1, error: null }])
+    expect(sent).toEqual([{ chatId: 99, text: '📊 Bobur: «Oylik nazorat» — 85/100 (IELTS — kechki)', lang: 'uz' }])
+    const off = context({ enabled: { absence: true, payment: true, grade: false } })
+    expect((await deliverOutbox([grade], off.ctx))[0]).toMatchObject({ done: true, error: 'disabled' })
+    const fixed = context({ stillValid: () => false })
+    expect((await deliverOutbox([grade], fixed.ctx))[0]).toMatchObject({ done: true, error: 'cancelled' })
+    expect(isOutboxItem(grade)).toBe(true)
+  })
+
   it('yuborilmaydi: eskirgan, o\'chirilgan turdagi, savatchadagi o\'quvchi, bekor qilingan va bog\'lanmagan', async () => {
     const { ctx, sent } = context({
-      enabled: { absence: true, payment: false },
+      enabled: { absence: true, payment: false, grade: true },
       stillValid: (i) => i.id !== 4,
       chats: new Map(),
     })

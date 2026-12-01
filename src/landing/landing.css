@@ -455,3 +455,38 @@
     font-size: 0.95rem;
   }
 }
+
+/* Ota-onalar kabineti (/parent) */
+.parent-main {
+  display: grid;
+  gap: 16px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.parent-main h1 {
+  margin: 0;
+}
+
+.parent-main .card h2 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+.parent-debt {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.parent-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.parent-contact {
+  text-align: center;
+}

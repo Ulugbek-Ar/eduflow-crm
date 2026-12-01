@@ -90,7 +90,12 @@ function legalEnvWarning(env: Record<string, string>): Plugin {
 export default defineConfig(({ mode }) => {
   // .env, .env.local va muhit o'zgaruvchilari (Vercel/GitHub) — ilovaga ham shu qiymatlar boradi
   const brand = resolveBrand(loadEnv(mode, process.cwd(), 'VITE_BRAND_'))
+  const version = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version
   return {
+    // Xatolar jurnalida qaysi versiyada yuz bergani (services/errorReporter.ts)
+    define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(version) },
+    // Demo generatori Web Worker'da (services/demo/worker.ts) — ES modul, kod bo'laklari ilova bilan umumiy
+    worker: { format: 'es' as const },
     plugins: [
       react(),
       babel({ presets: [reactCompilerPreset()] }),

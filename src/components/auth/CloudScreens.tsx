@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { DashboardProvider } from '../../context/DashboardContext'
 import type { CloudBinding } from '../../context/DashboardContext'
+import type { CloudSnapshot } from '../../data/supabase'
 import type { CloudAuthExtras } from '../../hooks/useAuth'
 import { tr } from '../../i18n'
 import { routeHref } from '../../router'
@@ -11,6 +12,8 @@ import { Input } from '../ui/Input'
 import { PasswordInput } from '../ui/PasswordInput'
 import { AuthBrand } from './LoginScreen'
 import { outboxKey } from '../../data/cloudOutbox'
+import { loadCachedSnapshot, saveCachedSnapshot } from '../../data/offlineCache'
+import { useToast } from '../../hooks/useToast'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -117,24 +120,38 @@ export function CloudDataGate({ cloud, userId, children }: { cloud: CloudAuthExt
   const [binding, setBinding] = useState<CloudBinding | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const toast = useToast()
 
   // Markaz o'zgarmasa qayta yuklanmaydi (profil yoki xodimlar yangilanganda `cloud` obyekti yangilanadi)
   const orgId = cloud.org?.id
   const load = useEffectEvent((isAlive: () => boolean) => {
+    const bind = (snapshot: CloudSnapshot) =>
+      setBinding({
+        initial: snapshot,
+        sync: cloud.createSync(snapshot),
+        reload: () => cloud.loadSnapshot(),
+        outboxKey: orgId && userId ? outboxKey(orgId, userId) : undefined,
+        subscribe: cloud.subscribe,
+      })
     cloud
       .loadSnapshot()
-      .then(
-        (snapshot) =>
-          isAlive() &&
-          setBinding({
-            initial: snapshot,
-            sync: cloud.createSync(snapshot),
-            reload: () => cloud.loadSnapshot(),
-            outboxKey: orgId && userId ? outboxKey(orgId, userId) : undefined,
-            subscribe: cloud.subscribe,
-          }),
-      )
-      .catch((e: unknown) => isAlive() && setError(e instanceof Error ? e.message : String(e)))
+      .then((snapshot) => {
+        if (!isAlive()) return
+        // Keyingi safar internetsiz ochilishi uchun
+        if (userId) saveCachedSnapshot(userId, snapshot)
+        bind(snapshot)
+      })
+      .catch((e: unknown) => {
+        if (!isAlive()) return
+        // Internet yo'q — shu brauzerdagi oxirgi holat bilan ochiladi
+        const cached = userId ? loadCachedSnapshot(userId) : null
+        if (cached) {
+          bind(cached)
+          toast.info(tr('Internet yo\'q — {0} holatidagi ma\'lumot ko\'rsatilmoqda. O\'zgarishlar internet qaytgach yuboriladi.', { 0: new Date(cached.savedAt).toLocaleString() }))
+          return
+        }
+        setError(e instanceof Error ? e.message : String(e))
+      })
   })
   useEffect(() => {
     let alive = true
