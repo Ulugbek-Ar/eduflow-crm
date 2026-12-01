@@ -289,6 +289,8 @@ export function examToRow(e: Exam, org: string): Row {
     date: e.date,
     max_score: e.maxScore,
     scores: e.scores,
+    kind: e.kind ?? 'exam',
+    note: e.note ?? '',
     created_at: e.createdAt,
     updated_at: e.updatedAt ?? null,
   }
@@ -309,6 +311,8 @@ export function rowToExam(r: Row): Exam {
     createdAt: String(r.created_at ?? new Date().toISOString()),
   }
   if (opt(r.updated_at)) e.updatedAt = String(r.updated_at)
+  if (r.kind === 'homework') e.kind = 'homework'
+  if (typeof r.note === 'string' && r.note) e.note = r.note
   return e
 }
 

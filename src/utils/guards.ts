@@ -311,7 +311,9 @@ export function isExam(value: unknown): value is Exam {
     value.title.trim().length > 0 &&
     isDay(value.date) &&
     isIsoDate(value.createdAt) &&
-    (value.updatedAt === undefined || isIsoDate(value.updatedAt))
+    (value.updatedAt === undefined || isIsoDate(value.updatedAt)) &&
+    (value.kind === undefined || value.kind === 'homework') &&
+    isOptionalString(value.note)
   )
 }
 

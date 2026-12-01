@@ -27,6 +27,8 @@ export interface CustomerReport {
   groups: Array<{ name: string; days: string[]; startTime: string; endTime: string; room: string }>
   // v13: oxirgi 5 ta baho (yangisi birinchi)
   grades?: Array<{ title: string; date: string; score: number; maxScore: number; group: string }>
+  // v1.3.2: uy vazifalari
+  homework?: Array<{ title: string; due: string; note: string; done: boolean; group: string }>
   // Davomat faqat ikki holatda (ilova bilan bir xil): eski "kechikdi" — keldi, "sababli" — kelmadi
   attendance: { present: number; absent: number; rate: number | null; recent: Array<{ date: string; status: 'present' | 'absent'; group: string }> }
 }

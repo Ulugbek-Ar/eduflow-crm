@@ -5,6 +5,7 @@ import { planOf } from '../../services/subscription.service'
 import { formatDateWith, formatNumber } from '../../utils/format'
 import { useDashboard } from '../../context/useDashboard'
 import { Badge } from '../ui/Badge'
+import { BillingRequestForm } from './BillingRequest'
 import type { BadgeTone } from '../ui/Badge'
 
 const STATE_TONE: Record<string, BadgeTone> = { trial: 'primary', active: 'paid', expiring: 'warning', expired: 'cancelled', blocked: 'cancelled' }
@@ -52,6 +53,7 @@ export function PlanSettings() {
       <a className="link-btn" href={`${routeHref('landing')}#pricing`}>
         {tr('Tariflarni solishtirish')}
       </a>
+      <BillingRequestForm />
     </div>
   )
 }

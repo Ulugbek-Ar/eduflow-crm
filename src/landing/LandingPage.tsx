@@ -13,6 +13,7 @@ import { landingCtas } from './apply'
 import type { CtaAction } from './apply'
 import './landing.css'
 import { cloudConfig } from '../data/config'
+import { initAnalytics } from './analytics'
 
 const ApplyModal = lazy(() => import('./ApplyModal').then((m) => ({ default: m.ApplyModal })))
 
@@ -156,6 +157,7 @@ function Header() {
 export function LandingPage() {
   useEffect(() => {
     document.title = `${APP_NAME} — ${tr('o\'quv markazlari uchun CRM')}`
+    initAnalytics()
   }, [])
 
   const [applyOpen, setApplyOpen] = useState(false)

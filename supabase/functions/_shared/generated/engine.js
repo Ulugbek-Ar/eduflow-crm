@@ -120,6 +120,8 @@ function rowToExam(r) {
 		createdAt: String(r.created_at ?? (/* @__PURE__ */ new Date()).toISOString())
 	};
 	if (opt(r.updated_at)) e.updatedAt = String(r.updated_at);
+	if (r.kind === "homework") e.kind = "homework";
+	if (typeof r.note === "string" && r.note) e.note = r.note;
 	return e;
 }
 var isLiveTransactionRow = (r) => r.is_test !== true;
@@ -737,7 +739,14 @@ function customerReports(rows, customerIds, options) {
 			link: amount > 0 ? paymentLink(settings, customer.phone, amount, options.lang, customer.id) : null,
 			currency: settings.currency,
 			debtParts: amount > 0 ? debtParts(debt?.ledgers ?? [], options.lang) : [],
-			grades: exams.filter((e) => id in e.scores).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((e) => ({
+			homework: exams.filter((e) => e.kind === "homework" && own.some((x) => x.groupId === e.groupId)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((e) => ({
+				title: e.title,
+				due: e.date,
+				note: e.note ?? "",
+				done: e.scores[id] === 1,
+				group: groupName(e.groupId)
+			})),
+			grades: exams.filter((e) => e.kind !== "homework" && id in e.scores).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((e) => ({
 				title: e.title,
 				date: e.date,
 				score: e.scores[id],

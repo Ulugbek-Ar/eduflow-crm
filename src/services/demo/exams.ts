@@ -27,6 +27,11 @@ export function demoExams(groups: readonly Group[], enrollments: readonly Enroll
       exams.push({ id: `ex-${group.id}-${index + 1}`, groupId: group.id, title: title(index + 1), date, maxScore, scores, createdAt: `${date}T08:00:00.000Z` })
     })
     exams.push({ id: `ex-${group.id}-3`, groupId: group.id, title: title(3), date: addDays(today, 6), maxScore, scores: {}, createdAt: now.toISOString() })
+    // Uy vazifalari: o'tgan haftaniki (ko'pchilik bajargan) va ertagacha
+    const members = enrollments.filter((x) => x.groupId === group.id && enrollmentActiveOn(x, today)).map((x) => x.customerId)
+    const done = Object.fromEntries(members.filter(() => rng.chance(0.8)).map((id) => [id, 1]))
+    exams.push({ id: `hw-${group.id}-1`, groupId: group.id, title: 'Uy vazifasi: 1-mavzu mashqlari', date: addDays(today, -5), maxScore: 1, scores: done, createdAt: `${addDays(today, -8)}T08:00:00.000Z`, kind: 'homework', note: 'Darslikdagi 1–10 mashqlar' })
+    exams.push({ id: `hw-${group.id}-2`, groupId: group.id, title: 'Uy vazifasi: 2-mavzu', date: addDays(today, 1), maxScore: 1, scores: {}, createdAt: now.toISOString(), kind: 'homework', note: 'Yangi so\'zlarni yodlash va 3 ta gap tuzish' })
   }
   return exams
 }

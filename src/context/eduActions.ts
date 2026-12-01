@@ -356,10 +356,21 @@ export function createEduActions(d: EduDeps) {
       const title = input.title.trim()
       if (!title || !(input.maxScore > 0)) return null
       const stamp = nowIso()
-      const exam: Exam = { id: createId('ex'), groupId: input.groupId, title, date: input.date, maxScore: input.maxScore, scores: {}, createdAt: stamp, updatedAt: stamp }
+      const exam: Exam = {
+        id: createId(input.kind === 'homework' ? 'hw' : 'ex'),
+        groupId: input.groupId,
+        title,
+        date: input.date,
+        maxScore: input.maxScore,
+        scores: {},
+        createdAt: stamp,
+        updatedAt: stamp,
+        ...(input.kind ? { kind: input.kind } : {}),
+        ...(input.note?.trim() ? { note: input.note.trim() } : {}),
+      }
       d.setExams((list) => [...list, exam])
       d.audit('exam.save', `${groupName(input.groupId)} · ${title} · ${input.date}`, exam.id)
-      d.toast.success(tr('Imtihon qo\'shildi: {0}', { 0: title }))
+      d.toast.success(input.kind === 'homework' ? tr('Uy vazifasi berildi: {0}', { 0: title }) : tr('Imtihon qo\'shildi: {0}', { 0: title }))
       return exam
     },
 

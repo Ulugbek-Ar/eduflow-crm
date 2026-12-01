@@ -347,6 +347,54 @@ export async function loadSnapshot(org: CloudOrg, role: Role = 'admin'): Promise
   }
 }
 
+// ===== Ota-onalar kabineti havolasi (parent_links) =====
+export async function createParentLink(customerId: string): Promise<string> {
+  const { data, error } = await getClient().rpc('create_parent_link', { p_customer: customerId })
+  fail(error)
+  return String(data)
+}
+
+export async function revokeParentLink(customerId: string): Promise<void> {
+  const { error } = await getClient().rpc('revoke_parent_link', { p_customer: customerId })
+  fail(error)
+}
+
+// ===== Xatolar jurnali (sotuvchi paneli) =====
+export async function reportClientError(r: { message: string; stack: string; url: string; userAgent: string; version: string }): Promise<void> {
+  await getClient().rpc('report_client_error', { p_message: r.message, p_stack: r.stack, p_url: r.url, p_user_agent: r.userAgent, p_version: r.version })
+}
+
+// ===== Obuna to'lovi so'rovi (markaz -> sotuvchi) =====
+export type BillingMethod = 'click' | 'payme' | 'transfer' | 'cash'
+export interface BillingRequest {
+  id: number
+  createdAt: string
+  plan: 'standard' | 'pro'
+  months: number
+  method: BillingMethod
+  status: 'pending' | 'confirmed' | 'rejected'
+  handledAt?: string
+}
+
+export async function requestSubscriptionPayment(input: { plan: 'standard' | 'pro'; months: number; method: BillingMethod; note: string }): Promise<void> {
+  const { error } = await getClient().rpc('request_subscription_payment', { p_plan: input.plan, p_months: input.months, p_method: input.method, p_note: input.note })
+  fail(error)
+}
+
+export async function myBillingRequests(): Promise<BillingRequest[]> {
+  const { data, error } = await getClient().rpc('my_billing_requests')
+  fail(error)
+  return ((data ?? []) as Row[]).map((r) => ({
+    id: Number(r.id),
+    createdAt: String(r.created_at),
+    plan: r.plan as BillingRequest['plan'],
+    months: Number(r.months),
+    method: r.method as BillingMethod,
+    status: r.status as BillingRequest['status'],
+    ...(r.handled_at ? { handledAt: String(r.handled_at) } : {}),
+  }))
+}
+
 // ===== Kunlik avtomatik zaxira (serverda, 7 kun) =====
 export interface CloudBackupInfo {
   id: number
@@ -645,7 +693,11 @@ export class CloudSync {
 }
 
 // ===== Jurnal =====
-const CLIENT_EVENTS = new Set(['auth.login', 'auth.logout', 'auth.password', 'data.export', 'data.backup', 'session.revoke', 'reminder.sent', 'import.run', 'import.undo'])
+// Davomat, darslar va baholar uchun server trigger'i yo'q — ilova yozadi (20261130000004_audit_events.sql)
+const CLIENT_EVENTS = new Set([
+  'auth.login', 'auth.logout', 'auth.password', 'data.export', 'data.backup', 'session.revoke', 'reminder.sent', 'import.run', 'import.undo',
+  'attendance.mark', 'lesson.cancel', 'lesson.restore', 'exam.save', 'exam.delete', 'grade.set',
+])
 
 export async function logEvent(action: string, summary: string, entityId?: string): Promise<void> {
   // Ma'lumot o'zgarishlari server triggerlari bilan yoziladi — ikki marta yozmaymiz

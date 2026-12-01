@@ -1,6 +1,6 @@
 // Sotuvchi paneli — Supabase ombori (owner_list_orgs / owner_update_org RPC, faqat platform_admins)
 import { getClient } from '../data/supabase'
-import type { Tenant, TenantsRepository } from './tenants'
+import type { OwnerBillingRequest, OwnerClientError, Tenant, TenantsRepository } from './tenants'
 
 type OrgRow = {
   id: string
@@ -43,6 +43,44 @@ export function cloudTenantsRepository(): TenantsRepository {
   return {
     kind: 'supabase',
     list,
+    billingRequests: async () => {
+      const { data, error } = await getClient().rpc('owner_list_billing_requests')
+      if (error) throw new Error(error.message)
+      return ((data ?? []) as Array<Record<string, unknown>>).map(
+        (r): OwnerBillingRequest => ({
+          id: Number(r.id),
+          createdAt: String(r.created_at),
+          organizationId: String(r.organization_id),
+          organizationName: String(r.organization_name ?? ''),
+          requestedBy: String(r.requested_by_name ?? ''),
+          plan: r.plan as OwnerBillingRequest['plan'],
+          months: Number(r.months),
+          method: r.method as OwnerBillingRequest['method'],
+          note: String(r.note ?? ''),
+          status: r.status as OwnerBillingRequest['status'],
+        }),
+      )
+    },
+    resolveBillingRequest: async (id, approve) => {
+      const { error } = await getClient().rpc('owner_resolve_billing_request', { p_id: id, p_approve: approve })
+      if (error) throw new Error(error.message)
+    },
+    errors: async () => {
+      const { data, error } = await getClient().rpc('owner_list_errors', { p_limit: 100 })
+      if (error) throw new Error(error.message)
+      return ((data ?? []) as Array<Record<string, unknown>>).map(
+        (r): OwnerClientError => ({
+          id: Number(r.id),
+          createdAt: String(r.created_at),
+          organizationName: String(r.organization_name ?? ''),
+          message: String(r.message ?? ''),
+          stack: String(r.stack ?? ''),
+          url: String(r.url ?? ''),
+          userAgent: String(r.user_agent ?? ''),
+          version: String(r.app_version ?? ''),
+        }),
+      )
+    },
     update: async (id, patch) => {
       const { error } = await getClient().rpc('owner_update_org', {
         p_id: id,

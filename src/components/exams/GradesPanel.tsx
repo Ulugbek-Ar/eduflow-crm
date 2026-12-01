@@ -7,6 +7,7 @@ import { tr } from '../../i18n'
 import { exportRows } from '../../services/export.service'
 import type { ExportColumn, ExportFormat } from '../../services/export.service'
 import type { Exam } from '../../types/exam.types'
+import { isHomework } from '../../types/exam.types'
 import { examAverage, formatScore, parseScore, studentAverage } from '../../utils/exams'
 import { enrollmentActiveOn } from '../../utils/groups'
 import { formatPercent } from '../../utils/format'
@@ -33,7 +34,7 @@ export function GradesPanel({ groupId }: { groupId: string }) {
   const group = getGroup(groupId)
   if (!group) return null
   const editable = canGrade(group.id)
-  const list = exams.filter((e) => e.groupId === group.id).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
+  const list = exams.filter((e) => e.groupId === group.id && !isHomework(e)).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
   // O'quvchilar: hozir guruhda yoki biror imtihonda bahosi bor (guruhdan ketgan bo'lsa ham tarix ko'rinsin)
   const graded = new Set(list.flatMap((e) => Object.keys(e.scores)))
   const members = [

@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
 import { screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMockCourses, DEFAULT_SETTINGS } from '../../constants/mockData'
 import { makeCustomer, makeTransaction, renderSignedIn } from '../../test/helpers'
+
+// Qarz sanaga bog'liq (to'lov muddati — oyning 10-sanasi): test har kuni bir xil natija bersin
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-20T09:00:00'))
+})
+afterEach(() => vi.useRealTimers())
 
 // Bulutli rejim taqlidi: "integrations" Edge Function'i va SMS jurnali
 const server = vi.hoisted(() => ({

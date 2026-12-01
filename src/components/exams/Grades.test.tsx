@@ -85,4 +85,21 @@ describe('Imtihonlar va baholar', () => {
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'O\'chirish' }))
     expect(storedExams()).toEqual([])
   })
+
+  it('uy vazifasi: beriladi, kim bajargani belgilanadi; baholar jadvaliga kirmaydi', async () => {
+    const view = await openGrades()
+    const { user, drawer } = view
+    await user.click(within(drawer).getByRole('tab', { name: 'Uy vazifalari' }))
+    await user.click(within(drawer).getByRole('button', { name: 'Vazifa berish' }))
+    const form = within(drawer).getByRole('form', { name: 'Yangi vazifa' })
+    await user.type(within(form).getByLabelText(/Nomi/), '5-dars mashqlari')
+    await user.click(within(form).getByRole('button', { name: 'Saqlash' }))
+    expect(storedExams()).toMatchObject([{ title: '5-dars mashqlari', kind: 'homework', maxScore: 1, scores: {} }])
+    const done = within(drawer).getByRole('group', { name: 'Kim bajardi: 5-dars mashqlari' })
+    await user.click(within(done).getByLabelText('Aziza Karimova'))
+    expect(storedExams()[0].scores).toEqual({ c1: 1 })
+    expect(within(drawer).getByText(/Bajardi: 1 \/ 2/)).toBeTruthy()
+    await user.click(within(drawer).getByRole('tab', { name: 'Baholar' }))
+    expect(within(drawer).getByText('Hali imtihon yo\'q.')).toBeTruthy()
+  })
 })

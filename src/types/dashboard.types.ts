@@ -37,7 +37,7 @@ export type ModalState =
   | { type: 'import' }
   | null
 
-export type GroupTab = 'students' | 'attendance' | 'grades' | 'payments'
+export type GroupTab = 'students' | 'attendance' | 'grades' | 'homework' | 'payments'
 
 export type ModalType = NonNullable<ModalState>['type']
 

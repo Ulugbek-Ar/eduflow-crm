@@ -7,6 +7,7 @@ import { currentRoute, routeHref } from '../router'
 import { LanguageSwitch } from '../components/ui/LanguageSwitch'
 import { contactLinks } from '../constants/support'
 import './landing.css'
+import { analyticsEnabled } from './analytics'
 
 // Huquqiy matnlar — NAMUNA, yurist bilan tekshiring. [Kvadrat qavs]dagi joylar deploy paytida muhit o'zgaruvchilaridan
 // to'ldiriladi (VITE_LEGAL_*, kontaktlar — VITE_SUPPORT_*), kod o'zgartirilmaydi. Berilmagani qavsda qoladi
@@ -59,7 +60,8 @@ function Privacy() {
         <ul>
           <li>Hisob ma'lumotlari: markaz nomi, xodimlarning ismi, lavozimi, logini (parollar faqat shifrlangan xesh ko'rinishida).</li>
           <li>Markaz o'zi kiritadigan ma'lumotlar: mijozlar (ism, telefon, email, kurs, izoh), to'lovlar va xarajatlar.</li>
-          <li>Texnik ma'lumotlar: kirish vaqti, brauzer va qurilma turi, amallar jurnali.</li>
+          <li>Texnik ma'lumotlar: kirish vaqti, brauzer va qurilma turi, amallar jurnali, ilovada yuz bergan xatolar (tuzatish uchun).</li>
+          {analyticsEnabled() && <li>Bosh sahifaga tashriflar statistikasi (Yandex Metrika) — shaxsni aniqlamaydi, ilova ichida ishlatilmaydi.</li>}
         </ul>
       </Section>
       <Section title="3. Ma'lumotlardan foydalanish maqsadi">
@@ -183,7 +185,8 @@ function PrivacyRu() {
         <ul>
           <li>Данные учётной записи: название центра, имя, должность и логин сотрудников (пароли — только в виде зашифрованного хеша).</li>
           <li>Данные, которые вносит сам центр: клиенты (имя, телефон, email, курс, заметка), оплаты и расходы.</li>
-          <li>Технические данные: время входа, тип браузера и устройства, журнал действий.</li>
+          <li>Технические данные: время входа, тип браузера и устройства, журнал действий, ошибки в приложении (для исправления).</li>
+          {analyticsEnabled() && <li>Статистика посещений главной страницы (Яндекс Метрика) — без идентификации личности, внутри приложения не используется.</li>}
         </ul>
       </Section>
       <Section title="3. Цели использования данных">

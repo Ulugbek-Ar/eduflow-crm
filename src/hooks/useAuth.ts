@@ -4,7 +4,7 @@ import type { Permission } from '../auth/permissions'
 import type { AuditActor } from '../services/audit.service'
 import type { Access, Subscription } from '../services/subscription.service'
 import type { StorageNamespace, StoredData } from '../services/storage.service'
-import type { CloudOrg, CloudBackupInfo, CloudSnapshot, CloudSync, RemoteChange } from '../data/supabase'
+import type { CloudOrg, BillingMethod, BillingRequest, CloudBackupInfo, CloudSnapshot, CloudSync, RemoteChange } from '../data/supabase'
 import { displayName } from '../services/users.service'
 import type { NewUserInput, UserField, UserPatch } from '../services/users.service'
 import type { PublicUser, Role, SessionRecord } from '../types/user.types'
@@ -25,6 +25,9 @@ export interface CloudAuthExtras {
   importLocal: (data: StoredData) => Promise<ActionResult>
   // Kunlik avtomatik zaxiralar (serverda, oxirgi 7 kun) — faqat data.manage
   listBackups: () => Promise<CloudBackupInfo[]>
+  // Obuna to'lovi: "To'lov qildim" so'rovi (sotuvchi tasdiqlaydi) va so'rovlar holati
+  requestPayment: (input: { plan: 'standard' | 'pro'; months: number; method: BillingMethod; note: string }) => Promise<ActionResult>
+  billingRequests: () => Promise<BillingRequest[]>
   fetchBackup: (id: number) => Promise<StoredData>
   // Serverga ulanib bo'lmadi (internet yo'q yoki server javob bermadi) — seans saqlangan, qayta urinish mumkin
   connectionError?: boolean

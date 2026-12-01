@@ -7,11 +7,14 @@ import { currentRoute } from './router'
 import { loadWithRetry } from './utils/lazyRetry'
 import { initStorageNamespace } from './services/storage.service'
 import { registerPwa } from './pwa'
+import { installErrorReporter } from './services/errorReporter'
 
 // Tab demo rejimda ochilgan bo'lsa (sessionStorage), demo ma'lumot bilan davom etadi
 initStorageNamespace()
 // O'rnatiladigan ilova va internetsiz ochilish (faqat production build)
 registerPwa()
+// Ushlanmagan xatolar (bulutli rejimda sotuvchiga yetib boradi)
+installErrorReporter()
 
 // Har sahifa o'z bo'lagida: landing panel kodini yuklamaydi va aksincha
 async function loadPage(): Promise<ComponentType> {
@@ -27,6 +30,8 @@ async function pageModule(): Promise<ComponentType> {
     case 'privacy':
     case 'terms':
       return (await import('./landing/LegalPage.tsx')).LegalPage
+    case 'parent':
+      return (await import('./landing/ParentPage.tsx')).ParentPage
     case 'notFound':
       return (await import('./landing/NotFoundPage.tsx')).NotFoundPage
     default:

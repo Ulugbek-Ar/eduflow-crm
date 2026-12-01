@@ -16,20 +16,25 @@ import { customerDebt, last12Months, paymentPreset, studyMonthNumber } from '../
 import { formatNumber, formatPercent } from '../../utils/format'
 import { CustomerCard } from '../print/CustomerCard'
 import { PrintDocument } from '../print/PrintDocument'
+import { Certificate } from '../print/Certificate'
+import type { CertificateData } from '../print/Certificate'
 import { Button, IconButton } from '../ui/Button'
 import { Modal } from '../ui/Modal'
 
 // Faqat bulutli rejimda va bot ulangan bo'lsa yuklanadi
 const ParentBot = lazy(() => import('./ParentBot').then((m) => ({ default: m.ParentBot })))
+const ParentLink = lazy(() => import('./ParentLink').then((m) => ({ default: m.ParentLink })))
 
 export function CustomerDetail({ customerId }: { customerId: string }) {
-  const { getCustomer, transactions, courses, groups, enrollments, attendance, exams, money, openModal, closeModal, deleteCustomer, updateCustomer, formatDate, settings, debtContext, getBranch } = useDashboard()
+  const { getCustomer, transactions, courses, groups, enrollments, attendance, exams, teachers, money, openModal, closeModal, deleteCustomer, updateCustomer, formatDate, settings, debtContext, getBranch } = useDashboard()
   const confirm = useConfirm()
   const can = useCan()
   const actor = useAuditActor()
   const cloudOrgId = useCloudOrgId()
   // Chop etish vaqti (bosilgan paytda) — kartada ko'rsatiladi
   const [printedAt, setPrintedAt] = useState<string | null>(null)
+  // Sertifikat chop etiladigan o'qish (enrollment)
+  const [certificate, setCertificate] = useState<CertificateData | null>(null)
   const customer = getCustomer(customerId)
 
   if (!customer) {
@@ -179,6 +184,12 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         </Suspense>
       )}
 
+      {cloudOrgId && can('customers.edit') && (
+        <Suspense fallback={null}>
+          <ParentLink customerId={customer.id} name={customer.name} />
+        </Suspense>
+      )}
+
       {studentEnrollments.length > 0 && (
         <>
           <h3 className="detail-subtitle">{tr('Guruhlari')}</h3>
@@ -188,7 +199,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
               const groupCourse = courses.find((c) => c.id === group?.courseId)
               const rate = attendanceRate(recordsFor(attendance, { customerId: customer.id, groupId: e.groupId }))
               // v13: shu guruh imtihonlari bo'yicha o'rtacha baho (foizda)
-              const grade = studentAverage(exams.filter((x) => x.groupId === e.groupId), customer.id)
+              const grade = studentAverage(exams.filter((x) => x.groupId === e.groupId && x.kind !== 'homework'), customer.id)
               const balance = debt?.ledgers.find((l) => l.enrollment.id === e.id)?.balance ?? 0
               return (
                 <li key={e.id}>
@@ -212,6 +223,24 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
                     <Badge tone={e.status === 'active' ? 'paid' : e.status === 'paused' ? 'thinking' : 'neutral'}>{ENROLLMENT_STATUS_LABELS[e.status]}</Badge>
                     <span className="muted">{tr('Davomat: {0}', { 0: rateLabel(rate) })}</span>
                     {grade !== null && <span className="muted">{tr('Baho: {0}', { 0: formatPercent(grade) })}</span>}
+                    <IconButton
+                      icon="fileText"
+                      label={tr('Sertifikat: {0}', { 0: group?.name ?? '' })}
+                      onClick={() =>
+                        setCertificate({
+                          studentName: customer.name,
+                          courseName: groupCourse?.name ?? group?.name ?? '',
+                          groupName: group?.name ?? '',
+                          startDate: e.startDate,
+                          endDate: e.endDate,
+                          attendance: rate,
+                          grade,
+                          teacherName: teachers.find((t) => t.id === group?.teacherId)?.name,
+                          number: `${new Date().getFullYear()}-${e.id.replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase()}`,
+                          issuedAt: new Date().toISOString(),
+                        })
+                      }
+                    />
                     {balance !== 0 && (
                       <span className={balance < 0 ? 'text-danger strong' : 'text-success'}>
                         {balance < 0 ? tr('Qarz: {0}', { 0: money(-balance) }) : tr('Avans: {0}', { 0: money(balance) })}
@@ -307,6 +336,11 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
             </li>
           ))}
         </ul>
+      )}
+      {certificate && (
+        <PrintDocument size="a4-landscape" onDone={() => setCertificate(null)}>
+          <Certificate data={certificate} settings={settings} />
+        </PrintDocument>
       )}
       {printedAt && (
         <PrintDocument size="a4" onDone={() => setPrintedAt(null)}>

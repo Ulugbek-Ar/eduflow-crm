@@ -533,7 +533,8 @@ describe('v9 -> v10: kurs davomiyligi "muddatsiz"', () => {
 
   it('muddatsiz kursda qarzdor yashirinib qolmaydi (kurs tugadi deb hisoblanmaydi)', () => {
     const paidLongAgo = { ...validCustomer, status: 'paid', paidAt: '2025-01-05T10:00:00.000Z', course: 'IELTS' } as Customer
-    const rows = computeDebts([paidLongAgo], [{ ...(legacy as Course), durationMonths: 0, monthlyPrice: 650000 }], [])
+    // Sana qat'iy: oyning 1–9-kunlari joriy oy hali muddati o'tmagan (test kun sanasiga bog'liq bo'lmasin)
+    const rows = computeDebts([paidLongAgo], [{ ...(legacy as Course), durationMonths: 0, monthlyPrice: 650000 }], [], new Date('2026-11-20T09:00:00'))
     expect(rows).toHaveLength(1)
     expect(rows[0].debt).toBe(650000)
   })

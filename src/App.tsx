@@ -153,12 +153,32 @@ const SECTION_LOADERS: Partial<Record<Section, Array<(opts?: { reload: boolean }
   help: [loadHelpPanel],
 }
 
-function prefetchChunks(role: Role | undefined) {
+// Bo'limlar kodi oldindan yuklanadi — lekin birdaniga emas: bittadan, brauzer bo'sh turganda (birinchi chizish va
+// bosishlar sekinlashmasin). Sekin internet yoki "trafikni tejash" rejimida — oldindan yuklanmaydi (bo'lim ochilganda)
+function prefetchChunks(role: Role | undefined): () => void {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+  if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType ?? '')) return () => undefined
   const loads = (Object.keys(SECTION_LOADERS) as Section[]).filter((s) => canOpenSection(role, s)).flatMap((s) => SECTION_LOADERS[s] ?? [])
-  for (const load of loads) {
-    load({ reload: false }).catch(() => {
-      // Tarmoq xatosi bo'lsa, bo'lim ochilganda qayta urinib ko'riladi
-    })
+  let cancelled = false
+  let handle = 0
+  const idle = (fn: () => void) =>
+    typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(fn, { timeout: 4000 }) : window.setTimeout(fn, 200)
+  const next = () => {
+    const load = loads.shift()
+    if (cancelled || !load) return
+    load({ reload: false })
+      .catch(() => {
+        // Tarmoq xatosi bo'lsa, bo'lim ochilganda qayta urinib ko'riladi
+      })
+      .finally(() => {
+        if (!cancelled) handle = idle(next)
+      })
+  }
+  handle = idle(next)
+  return () => {
+    cancelled = true
+    if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(handle)
+    else window.clearTimeout(handle)
   }
 }
 
@@ -183,8 +203,14 @@ function Shell() {
   const userRole = user?.role
 
   useEffect(() => {
-    const timer = window.setTimeout(() => prefetchChunks(userRole), 1200)
-    return () => window.clearTimeout(timer)
+    let stop = () => undefined as void
+    const timer = window.setTimeout(() => {
+      stop = prefetchChunks(userRole)
+    }, 3000)
+    return () => {
+      window.clearTimeout(timer)
+      stop()
+    }
   }, [userRole])
 
   useEffect(() => {

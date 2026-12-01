@@ -40,6 +40,8 @@ export interface CustomerReport {
   groups: Array<{ name: string; days: string[]; startTime: string; endTime: string; room: string }>
   // v13: oxirgi 5 ta baho (yangisi birinchi)
   grades?: Array<{ title: string; date: string; score: number; maxScore: number; group: string }>
+  // v1.3.2: uy vazifalari — o'quvchi guruhlaridagi oxirgi 5 ta (muddati yaqini birinchi), bajarganmi
+  homework?: Array<{ title: string; due: string; note: string; done: boolean; group: string }>
   // Davomat faqat ikki holatda (ilova bilan bir xil): eski "kechikdi" — keldi, "sababli" — kelmadi
   attendance: { present: number; absent: number; rate: number | null; recent: Array<{ date: string; status: 'present' | 'absent'; group: string }> }
 }
@@ -150,8 +152,13 @@ export function customerReports(rows: OrgRows, customerIds: readonly string[], o
         link: amount > 0 ? paymentLink(settings, customer.phone, amount, options.lang, customer.id) : null,
         currency: settings.currency,
         debtParts: amount > 0 ? debtParts(debt?.ledgers ?? [], options.lang) : [],
+        homework: exams
+          .filter((e) => e.kind === 'homework' && own.some((x) => x.groupId === e.groupId))
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .slice(0, 5)
+          .map((e) => ({ title: e.title, due: e.date, note: e.note ?? '', done: e.scores[id] === 1, group: groupName(e.groupId) })),
         grades: exams
-          .filter((e) => id in e.scores)
+          .filter((e) => e.kind !== 'homework' && id in e.scores)
           .sort((a, b) => b.date.localeCompare(a.date))
           .slice(0, 5)
           .map((e) => ({ title: e.title, date: e.date, score: e.scores[id], maxScore: e.maxScore, group: groupName(e.groupId) })),

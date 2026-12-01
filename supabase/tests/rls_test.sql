@@ -446,6 +446,22 @@ begin
   if not exists (select 1 from public.notification_outbox where payload ->> 'transaction_id' = 't10') then raise exception 'FAIL: to''langan bo''lgach navbatga tushmadi'; end if;
 end $$;
 
+-- v1.3.2: o'qituvchi davomat va baho hodisasini jurnalga yozadi (o'z nomidan); boshqa hodisa turi — rad
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1');
+select public.log_event('grade.set', 'Aziza · Mock test 1: 9/9', 'ex1');
+do $$ begin
+  begin
+    perform public.log_event('payment.delete', 'soxta', null);
+    raise exception 'FAIL: ruxsat etilmagan hodisa jurnalga yozildi';
+  exception when invalid_parameter_value then null; end;
+end $$;
+reset role;
+do $$ begin
+  if not exists (select 1 from public.audit_log where action = 'grade.set' and user_name = 'Nodira Saidova') then
+    raise exception 'FAIL: baho hodisasi jurnalga yozilmadi';
+  end if;
+end $$;
+
 -- v1.3: baho qo'yildi — faqat yangi yoki o'zgargan ball navbatga tushadi (imtihon nomi o'zgarsa — yo'q)
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1');
 update public.exams set scores = '{"c1": 9}' where id = 'ex1';
@@ -845,4 +861,89 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+
+-- 7h) Xatolar jurnali va obuna to'lovi so'rovi
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select public.report_client_error('TypeError: x is undefined', 'at App', '/app', 'test', '1.3.2');
+select public.report_client_error('TypeError: x is undefined', 'at App', '/app', 'test', '1.3.2');
+select public.request_subscription_payment('pro', 3, 'click', 'Karta orqali') as billing_id \gset
+select set_config('qa.billing', :'billing_id', false);
+do $$ begin
+  begin
+    perform 1 from public.client_errors;
+    raise exception 'FAIL: xodim xatolar jadvalini o''qidi';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.owner_list_errors();
+    raise exception 'FAIL: xodim sotuvchi xatolar ro''yxatini ko''rdi';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.request_subscription_payment('pro', 1, 'click', '');
+    raise exception 'FAIL: ikkinchi kutilayotgan so''rov yaratildi';
+  exception when unique_violation then null; end;
+  begin
+    perform public.owner_resolve_billing_request(1, true);
+    raise exception 'FAIL: markaz administratori o''z so''rovini tasdiqladi';
+  exception when insufficient_privilege then null; end;
+  if (select count(*) from public.my_billing_requests()) <> 1 then raise exception 'FAIL: so''rov ro''yxatda yo''q'; end if;
+end $$;
+reset role;
+-- Kuzatuvchi (settings.manage yo'q) so'rov yubora olmaydi
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  begin
+    perform public.request_subscription_payment('pro', 1, 'cash', '');
+    raise exception 'FAIL: kuzatuvchi to''lov so''rovi yubordi';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  if (select count(*) from public.client_errors where message = 'TypeError: x is undefined') <> 1 then raise exception 'FAIL: takroriy xato ikki marta yozildi'; end if;
+end $$;
+-- Sotuvchi tasdiqlaydi: tarif pro, muddat 3 oyga uzayadi
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ff');
+select public.owner_resolve_billing_request(:billing_id, true);
+do $$ begin
+  if (select count(*) from public.owner_list_errors()) < 1 then raise exception 'FAIL: sotuvchi xatolarni ko''rmadi'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select plan::text from public.organizations where id = current_setting('qa.org_a')::uuid) <> 'pro'
+     or (select paid_until from public.organizations where id = current_setting('qa.org_a')::uuid) < now() + interval '85 days' then
+    raise exception 'FAIL: tasdiqlangan to''lov tarif muddatini uzaytirmadi';
+  end if;
+  if (select status from public.billing_requests where id = current_setting('qa.billing')::bigint) <> 'confirmed' then raise exception 'FAIL: so''rov holati'; end if;
+end $$;
+-- 7i) Ota-onalar havolasi: xodim yaratadi (48 hex), kuzatuvchi yarata olmaydi, jadval yopiq
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$
+declare
+  v_first text;
+  v_second text;
+begin
+  v_first := public.create_parent_link('c1');
+  if v_first !~ '^[0-9a-f]{48}$' then raise exception 'FAIL: token formati'; end if;
+  v_second := public.create_parent_link('c1');
+  if v_second = v_first then raise exception 'FAIL: yangi havola eskisini almashtirmadi'; end if;
+  begin
+    perform 1 from public.parent_links;
+    raise exception 'FAIL: parent_links o''qildi';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.create_parent_link('yoq');
+    raise exception 'FAIL: mavjud bo''lmagan o''quvchiga havola';
+  exception when no_data_found then null; end;
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  begin
+    perform public.create_parent_link('c1');
+    raise exception 'FAIL: kuzatuvchi ota-ona havolasini yaratdi';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  if (select count(*) from public.parent_links) <> 1 then raise exception 'FAIL: bitta o''quvchiga bitta havola'; end if;
+end $$;
 select 'RLS_OK' as result, :'imported' as imported;

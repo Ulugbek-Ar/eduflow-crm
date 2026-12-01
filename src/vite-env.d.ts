@@ -17,6 +17,12 @@ interface ImportMetaEnv {
   readonly VITE_MAIN_SITE_URL?: string
   readonly VITE_SUPABASE_URL?: string
   readonly VITE_SUPABASE_ANON_KEY?: string
+  // package.json versiyasi (vite.config.ts define)
+  readonly VITE_APP_VERSION?: string
+  // Obuna to'lovi rekvizitlari (karta yoki hisob raqami, qabul qiluvchi) — Sozlamalar → Tarif
+  readonly VITE_BILLING_DETAILS?: string
+  // Landing statistikasi: Yandex Metrika hisoblagichi raqami (bo'sh — o'chiq)
+  readonly VITE_YANDEX_METRIKA_ID?: string
 }
 
 interface ImportMeta {

@@ -4,6 +4,7 @@ import type { ErrorInfo, ReactNode } from 'react'
 import { Icon } from '../../constants/navigation'
 import { APP_NAME } from '../../constants/app'
 import { isChunkLoadError } from '../../utils/lazyRetry'
+import { reportError } from '../../services/errorReporter'
 
 interface ErrorBoundaryProps {
   children: ReactNode
@@ -31,6 +32,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
     console.error(`${APP_NAME} xatosi:`, error, info.componentStack)
+    reportError(error)
     // React.lazy rad etilgan bo'lakni keshlaydi — internet qaytgach qayta yuklash kerak (ma'lumot brauzerda saqlangan)
     if (isChunkLoadError(error)) window.addEventListener('online', this.onOnline)
   }

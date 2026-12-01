@@ -26,9 +26,9 @@ describe('deploy xavfsizlik sarlavhalari', () => {
       }),
     )
     expect(directives.get('default-src')).toBe('\'self\'')
-    expect(directives.get('script-src')).toBe('\'self\'')
+    expect(directives.get('script-src')).toBe('\'self\' https://mc.yandex.ru')
     expect(directives.get('style-src')).toBe('\'self\' \'unsafe-inline\'')
-    expect(directives.get('img-src')).toBe('\'self\' data: blob:')
+    expect(directives.get('img-src')).toBe('\'self\' data: blob: https://mc.yandex.ru')
     expect(directives.get('frame-ancestors')).toBe('\'none\'')
   })
 
