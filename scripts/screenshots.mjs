@@ -224,6 +224,19 @@ const SHOTS = [
       await settle(p)
     },
   },
+  ...['Baholar', 'Uy vazifalari'].map((tab, i) => ({
+    name: i === 0 ? 'grades-light' : 'homework-dark',
+    theme: i === 0 ? 'light' : 'dark',
+    run: async (p) => {
+      await goTo(p, 'Guruhlar')
+      const groupName = LANG === 'ru' ? 'IELTS — вечерняя' : 'IELTS — kechki'
+      await p.locator('table .link-btn').filter({ hasText: groupName }).click()
+      const drawer = p.getByRole('dialog', { name: groupName })
+      await drawer.getByRole('tab', { name: L(tab) }).click()
+      await drawer.locator(i === 0 ? 'table' : '.homework-item').first().waitFor()
+      await settle(p)
+    },
+  })),
   { name: 'schedule-light', theme: 'light', docs: false, landing: 'schedule', run: (p) => goTo(p, 'Dars jadvali') },
   { name: 'schedule-dark', theme: 'dark', run: (p) => goTo(p, 'Dars jadvali') },
   { name: 'teachers-dark', theme: 'dark', run: async (p) => (await goTo(p, "O'qituvchilar"), await p.getByRole('tab', { name: 'Maosh' }).click(), await settle(p)) },

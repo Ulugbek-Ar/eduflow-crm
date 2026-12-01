@@ -2,6 +2,22 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/) ruhida, versiyalar — [SemVer](https://semver.org/).
 
+## [1.3.4] — 2026-12-01 · ma'lumot sxemasi v13
+
+### Qo'shildi
+
+- **Sertifikatlar ro'yxati va bekor qilish**: o'quvchi kartasida (bulut, `customers.edit`) "Berilgan sertifikatlar" —
+  kod, kurs, sana; xato berilganini "Bekor qilish" (tekshiruv sahifasida "bekor qilingan"). RPC `list_certificates`.
+- **Hujjatlar**: markaz xodimlari uchun qo'llanma (`docs/qollanma.md`), texnik bo'lmagan egasi uchun ishga tushirish
+  yo'riqnomasi (`docs/ishga-tushirish-oddiy.md`), sotuv materiallari (`docs/sotuv/`: reklama matnlari, tijorat taklifi,
+  pilot sinov ro'yxati). Baholar va uy vazifalari skrinshotlari (`npm run screenshots`).
+
+### Xavfsizlik
+
+- RLS testlari endi Supabase'ning standart huquqlarini takrorlaydi (yangi funksiya va jadval `anon`ga ham beriladi) va
+  tekshiradi: kirmagan foydalanuvchi faqat ruxsat etilgan funksiyani (`verify_certificate`) chaqira oladi, barcha
+  jadvallarda RLS yoqilgan. Yangi funksiya `anon`dan yopilmasa — CI qizil.
+
 ## [1.3.3] — 2026-12-01 · ma'lumot sxemasi v13
 
 ### Qo'shildi

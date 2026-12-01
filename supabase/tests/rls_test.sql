@@ -1030,4 +1030,21 @@ reset role;
 do $$ begin
   if (select count(*) from public.push_subscriptions) <> 1 then raise exception 'FAIL: boshqa xodim obunani o''chirdi'; end if;
 end $$;
+-- Anon funksiyalari: kirmagan foydalanuvchi faqat ruxsat etilgan ro'yxatni chaqira oladi (Supabase standarti anon'ga ham
+-- beradi — stub_auth.sql shuni takrorlaydi). Yangi ommaviy funksiya qo'shilsa — shu ro'yxatga ataylab yoziladi
+do $$
+declare extra text;
+begin
+  select string_agg(p.oid::regprocedure::text, ', ') into extra
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+    and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+    and p.proname not in ('verify_certificate');
+  if extra is not null then raise exception 'FAIL: anon chaqira oladi: %', extra; end if;
+  -- Barcha jadvallarda RLS yoqilgan
+  select string_agg(c.relname, ', ') into extra from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;
+  if extra is not null then raise exception 'FAIL: RLS yoqilmagan: %', extra; end if;
+end $$;
+
 select 'RLS_OK' as result, :'imported' as imported;
