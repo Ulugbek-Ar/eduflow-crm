@@ -25,7 +25,7 @@ Standart parol yo'q: birinchi ochilishda **sozlash ustasi** markaz nomi va admin
 > **Ishga tushirish (Supabase, Vercel, Pages, domen) — qadam-baqadam runbook: [DEPLOY.md](DEPLOY.md).**
 > Texnik bo'lmagan egasi uchun qisqa yo'riqnoma: [docs/ishga-tushirish-oddiy.md](docs/ishga-tushirish-oddiy.md).
 >
-> **Markaz xodimlari uchun qo'llanma:** [docs/qollanma.md](docs/qollanma.md) · **Sotuv:** [reklama matnlari](docs/sotuv/reklama-matnlari.md),
+> **Markaz xodimlari uchun qo'llanma:** [docs/qollanma.md](docs/qollanma.md) ([ruscha](docs/qollanma-ru.md)) · **Sotuv:** [reklama matnlari](docs/sotuv/reklama-matnlari.md),
 > [tijorat taklifi](docs/sotuv/tijorat-taklifi.md), [pilot sinov ro'yxati](docs/sotuv/sinov-royxati.md).
 >
 > Sayt nomi va logosi kodga yozilmagan — mijozga qarab muhit o'zgaruvchilari bilan beriladi:

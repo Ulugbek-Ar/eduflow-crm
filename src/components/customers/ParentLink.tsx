@@ -31,7 +31,7 @@ export function ParentLink({ customerId, name }: { customerId: string; name: str
     const ok = await confirm({
       title: tr('Havolani bekor qilish'),
       message: tr('{0} uchun ota-ona kabineti havolasi ishlamay qoladi.', { 0: name }),
-      confirmLabel: tr('Bekor qilish'),
+      confirmLabel: tr('Havolani bekor qilish'),
     })
     if (!ok) return
     setBusy(true)

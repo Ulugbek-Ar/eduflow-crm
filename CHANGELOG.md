@@ -12,6 +12,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/) ruhida, versiyalar — [
   yo'riqnomasi (`docs/ishga-tushirish-oddiy.md`), sotuv materiallari (`docs/sotuv/`: reklama matnlari, tijorat taklifi,
   pilot sinov ro'yxati). Baholar va uy vazifalari skrinshotlari (`npm run screenshots`).
 
+### Tuzatildi
+
+- Ota-ona havolasi va sertifikatni bekor qilish oynasida ikkala tugma ham "Bekor qilish" ("Отмена") edi — endi
+  tasdiqlash tugmasi aniq: "Havolani bekor qilish" / "Sertifikatni bekor qilish".
+- CI: Playwright brauzerini o'rnatish (apt) vaqtincha ishlamasa 3 marta qayta uriniladi.
+- DEPLOY.md: Edge Function'lar ro'yxati (`parent`, `billing-payme`); joriy ish branch'i "o'chirish mumkin" ro'yxatidan olindi.
+- Ruscha foydalanuvchi qo'llanmasi (`docs/qollanma-ru.md`).
+
 ### Xavfsizlik
 
 - RLS testlari endi Supabase'ning standart huquqlarini takrorlaydi (yangi funksiya va jadval `anon`ga ham beriladi) va

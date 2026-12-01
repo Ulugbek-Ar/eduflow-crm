@@ -44,7 +44,14 @@ jobs:
 
       - run: npm ci
 
-      - run: npx playwright install --with-deps chromium
+      # apt oynasi ba'zan vaqtincha ishlamaydi (exit 100) — 3 marta urinib ko'riladi
+      - name: Playwright brauzeri
+        run: |
+          for i in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            echo "urinish $i muvaffaqiyatsiz, 20 s kutiladi"; sleep 20
+          done
+          exit 1
 
       - run: npm run build
 

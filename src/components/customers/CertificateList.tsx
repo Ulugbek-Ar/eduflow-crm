@@ -29,7 +29,7 @@ export function CertificateList({ customerId, formatDate }: { customerId: string
     const ok = await confirm({
       title: tr('Sertifikatni bekor qilish'),
       message: tr('{0} raqamli sertifikat tekshiruvda "bekor qilingan" deb ko\'rinadi.', { 0: code }),
-      confirmLabel: tr('Bekor qilish'),
+      confirmLabel: tr('Sertifikatni bekor qilish'),
     })
     if (!ok) return
     setBusy(true)
@@ -66,7 +66,7 @@ export function CertificateList({ customerId, formatDate }: { customerId: string
                 <Badge tone="expense">{tr('Bekor qilingan')}</Badge>
               ) : (
                 <Button variant="ghost" icon="ban" disabled={busy} onClick={() => void revoke(c.code)}>
-                  {tr('Bekor qilish')}
+                  {tr('Sertifikatni bekor qilish')}
                 </Button>
               )}
             </li>

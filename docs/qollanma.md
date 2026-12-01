@@ -74,8 +74,8 @@ hisoblanmaydi.
 
 ## 5. Davomat
 
-**Tez usul (o'qituvchi, telefonda):** pastki menyu → **Davomat** → bugungi dars → har o'quvchi yonida ✓ (keldi), ✗ (kelmadi)
-yoki ⏰ (kechikdi). Saqlash avtomatik.
+**Tez usul (o'qituvchi, telefonda):** pastki menyu → **Davomat** → bugungi dars → har o'quvchi uchun **Keldi**, **Kechikdi**,
+**Kelmadi** yoki **Sababli** ni bosing (hamma kelgan bo'lsa — **"Hammasi keldi"**). Saqlash avtomatik.
 
 **Oylik setka:** guruh kartasi → **Davomat** — butun oy bir jadvalda; katakni bosib o'zgartirasiz.
 
