@@ -965,6 +965,18 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+-- 7j2) Sertifikatlar ro'yxati va bekor qilish (xodim), anon tekshiruvida "bekor qilingan"
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  if (select count(*) from public.list_certificates('c1')) < 1 then raise exception 'FAIL: sertifikatlar ro''yxati bo''sh'; end if;
+  perform public.revoke_certificate(current_setting('qa.cert'));
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  if not (select revoked from public.verify_certificate(current_setting('qa.cert'))) then raise exception 'FAIL: bekor qilingan sertifikat haqiqiy ko''rindi'; end if;
+end $$;
+reset role;
 -- 7k) Obuna Payme orqali: buyurtma (narx serverda), tranzaksiya faqat service_role; bajarilsa muddat uzayadi, qaytarilsa qisqaradi
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select id as order_id, amount as order_amount from public.create_billing_order('standard', 2) \gset

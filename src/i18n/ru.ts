@@ -1927,4 +1927,10 @@ export const RU: Readonly<Record<string, string>> = {
   "Sertifikat haqiqiy": "Сертификат подлинный",
   "O'quv markazi": "Учебный центр",
   "Berilgan sana": "Дата выдачи",
+  "Sertifikatni bekor qilish": "Отменить сертификат",
+  "{0} raqamli sertifikat tekshiruvda \"bekor qilingan\" deb ko'rinadi.": "Сертификат № {0} при проверке будет показан как «отменён».",
+  "Sertifikat bekor qilindi": "Сертификат отменён",
+  "Berilgan sertifikatlar": "Выданные сертификаты",
+  "Ro'yxatni ko'rish": "Показать список",
+  "Hali sertifikat berilmagan": "Сертификаты ещё не выдавались",
 }

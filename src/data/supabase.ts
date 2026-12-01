@@ -384,6 +384,25 @@ export async function issueCertificate(input: { customerId: string; student: str
   return String(data)
 }
 
+export interface IssuedCertificate {
+  code: string
+  courseName: string
+  groupName: string
+  issuedAt: string
+  revoked: boolean
+}
+
+export async function listCertificates(customerId: string): Promise<IssuedCertificate[]> {
+  const { data, error } = await getClient().rpc('list_certificates', { p_customer: customerId })
+  fail(error)
+  return ((data ?? []) as Row[]).map((r) => ({ code: String(r.code), courseName: String(r.course_name ?? ''), groupName: String(r.group_name ?? ''), issuedAt: String(r.issued_at), revoked: r.revoked === true }))
+}
+
+export async function revokeCertificate(code: string): Promise<void> {
+  const { error } = await getClient().rpc('revoke_certificate', { p_code: code })
+  fail(error)
+}
+
 // ===== Xatolar jurnali (sotuvchi paneli) =====
 export async function reportClientError(r: { message: string; stack: string; url: string; userAgent: string; version: string }): Promise<void> {
   await getClient().rpc('report_client_error', { p_message: r.message, p_stack: r.stack, p_url: r.url, p_user_agent: r.userAgent, p_version: r.version })
