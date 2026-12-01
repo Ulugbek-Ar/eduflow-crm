@@ -27,6 +27,7 @@ import { useToast } from '../../hooks/useToast'
 // Faqat bulutli rejimda va bot ulangan bo'lsa yuklanadi
 const ParentBot = lazy(() => import('./ParentBot').then((m) => ({ default: m.ParentBot })))
 const ParentLink = lazy(() => import('./ParentLink').then((m) => ({ default: m.ParentLink })))
+const CertificateList = lazy(() => import('./CertificateList').then((m) => ({ default: m.CertificateList })))
 
 export function CustomerDetail({ customerId }: { customerId: string }) {
   const { getCustomer, transactions, courses, groups, enrollments, attendance, exams, teachers, money, openModal, closeModal, deleteCustomer, updateCustomer, formatDate, settings, debtContext, getBranch } = useDashboard()
@@ -191,6 +192,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       {cloudOrgId && can('customers.edit') && (
         <Suspense fallback={null}>
           <ParentLink customerId={customer.id} name={customer.name} />
+          <CertificateList customerId={customer.id} formatDate={formatDate} />
         </Suspense>
       )}
 
