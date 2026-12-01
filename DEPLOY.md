@@ -381,3 +381,44 @@ supabase functions deploy parent --no-verify-jwt
 
 O'quvchi kartasi → "Kabinet havolasi" — havolani ota-onaga yuboring. Havola maxfiy (48 belgili token); yangisi yaratilsa
 yoki "Havolani bekor qilish" bosilsa, eskisi ishlamaydi.
+
+### Obunani Payme orqali avtomatik to'lash (v1.3.3)
+
+1. Platforma (siz) uchun alohida Payme kassasi (merchant). Payme kabinetida endpoint:
+   `https://<loyiha>.supabase.co/functions/v1/billing-payme`
+2. Kalit — faqat serverda:
+
+```bash
+supabase secrets set BILLING_PAYME_KEY=<kassa kaliti> BILLING_PAYME_TEST_KEY=<sinov kaliti>
+```
+
+```bash
+supabase functions deploy billing-payme --no-verify-jwt
+```
+
+3. Vercel: `VITE_BILLING_PAYME_MERCHANT=<merchant id>` — Sozlamalar → Tarif'da "Payme orqali to'lash" paydo bo'ladi.
+   Narx serverda (`plan_price`, `src/constants/plans.ts` bilan bir xil); to'lov bajarilsa tarif va muddat o'zi
+   yangilanadi, qaytarilsa — muddat qisqaradi.
+
+### Push-bildirishnomalar (v1.3.3)
+
+```bash
+node scripts/vapid-keys.mjs
+```
+
+Chiqqan `VAPID_PUBLIC_KEY` — Vercel'ga `VITE_VAPID_PUBLIC_KEY` sifatida va serverga; `VAPID_PRIVATE_KEY` — faqat serverga:
+
+```bash
+supabase secrets set VAPID_PUBLIC_KEY=<ochiq> VAPID_PRIVATE_KEY=<maxfiy> VAPID_SUBJECT=mailto:<email>
+```
+
+```bash
+supabase functions deploy payme click --no-verify-jwt
+```
+
+Xodim Sozlamalar → Profil'da "Shu qurilmaga bildirishnomalar" → "Yoqish". Onlayn to'lov (Payme/Click) tushganda
+administrator, menejer va kassirga xabar keladi.
+
+### Sertifikatni tekshirish (v1.3.3)
+
+Bulutda chop etilgan sertifikatda 10 belgili kod va havola (`/verify?c=<kod>`) bo'ladi; tekshirish ochiq (kirishsiz).

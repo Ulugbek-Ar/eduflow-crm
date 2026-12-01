@@ -4,6 +4,7 @@
 // Deploy: supabase functions deploy click --no-verify-jwt
 import { handleClick, isClickConfig } from '../_shared/click.ts'
 import { json, loadSecret, paymentStore, serviceClient, UUID } from '../_shared/supabase.ts'
+import { withPaymentPush } from '../_shared/push.ts'
 
 const plain = { 'Cache-Control': 'no-store' }
 
@@ -16,7 +17,7 @@ Deno.serve(async (req) => {
   const secret = UUID.test(org) && req.method === 'POST' ? await loadSecret(sb, org, 'click') : null
   const response = await handleClick(params, {
     config: isClickConfig(secret) ? secret : null,
-    store: paymentStore(sb, org, 'click', 'Click'),
+    store: withPaymentPush(sb, org, 'Click', paymentStore(sb, org, 'click', 'Click')),
     now: Date.now(),
   })
   return json(200, response, plain)

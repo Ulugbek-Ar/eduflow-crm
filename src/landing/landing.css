@@ -490,3 +490,21 @@
 .parent-contact {
   text-align: center;
 }
+
+/* Sertifikatni tekshirish (/verify) */
+.verify-form {
+  display: grid;
+  gap: 8px;
+}
+
+.verify-row {
+  display: flex;
+  gap: 8px;
+}
+
+.verify-row .input {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0.08em;
+}

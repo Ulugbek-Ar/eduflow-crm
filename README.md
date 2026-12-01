@@ -65,6 +65,10 @@ Standart parol yo'q: birinchi ochilishda **sozlash ustasi** markaz nomi va admin
 | **Realtime** | Boshqa xodim o'zgarishi darhol ko'rinadi (Supabase Realtime, RLS bo'yicha); ulanmasa — 1,5 daqiqalik yangilash | avtomatik | bulut |
 | **Kunlik avtomatik zaxira** | Har kecha serverda nusxa, 7 kun; administrator JSON faylni yuklab oladi va "Zaxiradan tiklash" bilan qaytaradi | Sozlamalar → Ma'lumotlar | bulut |
 | **O'rnatiladigan ilova (PWA)** | Telefon yoki kompyuterga ilova sifatida; kod keshda — internetsiz ham ochiladi (lokal rejim to'liq ishlaydi) | Profil menyusi → "Ilovani o'rnatish" | ikkalasi |
+| **Ota-onalar kabineti** | Maxfiy havola (`/parent?t=…`): qarz (onlayn to'lash bilan), davomat, baholar, uy vazifalari, jadval — kirishsiz, faqat ko'rish; havola bekor qilinadi | O'quvchi kartasi → "Kabinet havolasi" | bulut |
+| **Uy vazifalari** | Vazifa (nomi, matni, muddati), kim bajargani; ota-ona kabinetida va botda | Guruh kartasi → "Uy vazifalari" | ikkalasi |
+| **Sertifikat** | Kursni tamomlaganlik sertifikati (A4 albom, davomat va o'rtacha baho; bulutda — tekshirish kodi, `/verify`) | O'quvchi kartasi → guruh qatori → "Sertifikat" | ikkalasi |
+| **Obuna to'lovi** | Markaz tarifni Payme orqali o'zi to'laydi (muddat avtomatik uzayadi) yoki rekvizit bo'yicha to'lab "To'lov qildim" yuboradi; sotuvchi panelida so'rovlar va xatolar jurnali | Sozlamalar → Tarif; `/owner` | bulut |
 | **Internetsiz o'zgarishlar** | Bulutda serverga yetmagan o'zgarishlar brauzerda saqlanadi, keyingi kirishda yuboriladi; chiqishda ogohlantiradi | avtomatik | bulut |
 
 ## Onlayn to'lov, SMS, ota-onalar boti va filiallar (v1.2)
@@ -367,7 +371,7 @@ yuklanadi). Til Sozlamalar → Ko'rinish'da yoki landing'da almashtiriladi va `a
 
 ## Sifat: testlar va Lighthouse
 
-- **Unit va komponent testlari** (Vitest + Testing Library): 713 ta test, 114 fayl — `npm run test`. Formulalar (qarz, maosh,
+- **Unit va komponent testlari** (Vitest + Testing Library): 721 ta test, 116 fayl — `npm run test`. Formulalar (qarz, maosh,
   davomat, jadval), migratsiya, CSV/XLSX parser (xlsx fixture test ichida yasaladi), ruxsatlar jadvali va SQL
   `has_permission()` mosligi, tarjimalar to'liqligi; v1.2: Payme/Click protokoli (imzo, holatlar, xato kodlari), Eskiz
   mijozi, bot buyruqlari va ulash kodi, xabarlar navbati, server qarz hisobi ilova bilan bir xilligi, filiallar.

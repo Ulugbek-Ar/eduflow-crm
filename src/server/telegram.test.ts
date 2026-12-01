@@ -121,6 +121,12 @@ describe('Telegram bot (ota-onalar uchun)', () => {
     expect(formatReports('grades', [report({ grades: [] })], 'ru')).toBe('Aziza Karimova: оценок пока нет')
     expect(parseInput('📊 Baholar').command).toBe('grades')
     expect(parseInput('/grades').command).toBe('grades')
+    // Uy vazifalari
+    expect(parseInput('📝 Vazifalar').command).toBe('homework')
+    expect(formatReports('homework', [report({ homework: [{ title: '5-dars mashqlari', due: '2026-12-03', note: '1–10 mashqlar', done: false, group: 'IELTS — kechki' }] })], 'uz')).toBe(
+      'Aziza Karimova — uy vazifalari:\n• 5-dars mashqlari — muddati 03.12, bajarilmagan (IELTS — kechki)\n  1–10 mashqlar',
+    )
+    expect(formatReports('homework', [report({ homework: [] })], 'ru')).toBe('Aziza Karimova: домашних заданий пока нет')
     expect(formatReports('attendance', [report({ attendance: { present: 0, absent: 0, rate: null, recent: [] } })], 'ru')).toContain('посещаемости нет')
     expect(formatReports('schedule', [report({ groups: [] })], 'uz')).toBe('Aziza Karimova: hozir guruhda emas')
     expect(parseInput('/start@EduBot kod')).toEqual({ command: 'start', arg: 'kod' })

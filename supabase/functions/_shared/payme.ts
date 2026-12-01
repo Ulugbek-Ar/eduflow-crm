@@ -40,6 +40,8 @@ export interface PaymeContext {
   now: number
   // ChangePassword: yangi kassa kalitini saqlash
   changeKey?: (key: string) => Promise<void>
+  // Aniq summa talab qilinadigan hisob (obuna buyurtmasi): kutilgan summa tiyinda; null — cheklovsiz
+  expectedAmount?: (accountId: string) => Promise<number | null>
 }
 
 const MESSAGES = {
@@ -122,6 +124,10 @@ async function checkAccount(id: RpcId, params: Record<string, unknown>, ctx: Pay
   const found = await ctx.store.findCustomer(ref)
   if (!found) return { ok: false, error: fail(id, 'account', ref.customerId ? 'student' : 'phone') }
   if (!validAmount(params.amount)) return { ok: false, error: fail(id, 'amount') }
+  if (ctx.expectedAmount && found !== 'ambiguous') {
+    const expected = await ctx.expectedAmount(found.id)
+    if (expected !== null && expected !== params.amount) return { ok: false, error: fail(id, 'amount') }
+  }
   const saved: Record<string, string> = { ...(ref.phone ? { phone: ref.phone } : {}), ...(ref.customerId ? { student: ref.customerId } : {}) }
   return { ok: true, customer: found === 'ambiguous' ? null : found, account: saved, amount: params.amount }
 }

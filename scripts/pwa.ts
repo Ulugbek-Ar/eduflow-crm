@@ -44,6 +44,38 @@ self.addEventListener('activate', (event) => {
   )
 })
 
+// Push-bildirishnoma (server: supabase/functions/_shared/push.ts): { title, body, url }
+self.addEventListener('push', (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    data = { body: event.data ? event.data.text() : '' }
+  }
+  const title = typeof data.title === 'string' ? data.title : 'EduFlow'
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof data.body === 'string' ? data.body : '',
+      icon: BASE + 'pwa-192.png',
+      badge: BASE + 'pwa-192.png',
+      data: { url: typeof data.url === 'string' ? data.url : BASE + 'app' },
+    }),
+  )
+})
+
+// Bosilganda: ochiq ilova oynasi bo'lsa — o'sha, bo'lmasa yangisi
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const target = new URL(event.notification.data && event.notification.data.url ? event.notification.data.url : BASE + 'app', self.location.origin).href
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => c.url.startsWith(self.location.origin + BASE))
+      if (open) return open.navigate(target).then((c) => (c || open).focus())
+      return self.clients.openWindow(target)
+    }),
+  )
+})
+
 const sameOrigin = (url) => url.origin === self.location.origin && url.pathname.startsWith(BASE)
 
 self.addEventListener('fetch', (event) => {
