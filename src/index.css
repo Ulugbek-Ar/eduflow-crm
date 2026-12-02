@@ -5212,3 +5212,10 @@ ol.steps-list {
   display: grid;
   text-align: right;
 }
+
+.certificate-verify {
+  margin: 0;
+  font-size: 8.5pt;
+  color: #475569;
+  font-family: system-ui, sans-serif;
+}

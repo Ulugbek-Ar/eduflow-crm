@@ -359,6 +359,50 @@ export async function revokeParentLink(customerId: string): Promise<void> {
   fail(error)
 }
 
+// ===== Push-bildirishnomalar (shu qurilma obunasi) =====
+export async function savePushSubscription(endpoint: string, p256dh: string, auth: string): Promise<void> {
+  const { error } = await getClient().rpc('save_push_subscription', { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth })
+  fail(error)
+}
+
+export async function deletePushSubscription(endpoint: string): Promise<void> {
+  const { error } = await getClient().rpc('delete_push_subscription', { p_endpoint: endpoint })
+  fail(error)
+}
+
+// ===== Sertifikatlar (tekshirish kodi) =====
+export async function issueCertificate(input: { customerId: string; student: string; course: string; group: string; start: string; end?: string }): Promise<string> {
+  const { data, error } = await getClient().rpc('issue_certificate', {
+    p_customer: input.customerId,
+    p_student: input.student,
+    p_course: input.course,
+    p_group: input.group,
+    p_start: input.start || null,
+    p_end: input.end || null,
+  })
+  fail(error)
+  return String(data)
+}
+
+export interface IssuedCertificate {
+  code: string
+  courseName: string
+  groupName: string
+  issuedAt: string
+  revoked: boolean
+}
+
+export async function listCertificates(customerId: string): Promise<IssuedCertificate[]> {
+  const { data, error } = await getClient().rpc('list_certificates', { p_customer: customerId })
+  fail(error)
+  return ((data ?? []) as Row[]).map((r) => ({ code: String(r.code), courseName: String(r.course_name ?? ''), groupName: String(r.group_name ?? ''), issuedAt: String(r.issued_at), revoked: r.revoked === true }))
+}
+
+export async function revokeCertificate(code: string): Promise<void> {
+  const { error } = await getClient().rpc('revoke_certificate', { p_code: code })
+  fail(error)
+}
+
 // ===== Xatolar jurnali (sotuvchi paneli) =====
 export async function reportClientError(r: { message: string; stack: string; url: string; userAgent: string; version: string }): Promise<void> {
   await getClient().rpc('report_client_error', { p_message: r.message, p_stack: r.stack, p_url: r.url, p_user_agent: r.userAgent, p_version: r.version })
@@ -379,6 +423,15 @@ export interface BillingRequest {
 export async function requestSubscriptionPayment(input: { plan: 'standard' | 'pro'; months: number; method: BillingMethod; note: string }): Promise<void> {
   const { error } = await getClient().rpc('request_subscription_payment', { p_plan: input.plan, p_months: input.months, p_method: input.method, p_note: input.note })
   fail(error)
+}
+
+// Payme orqali to'lash: buyurtma (summa serverda hisoblanadi) — id va summa (tiyin)
+export async function createBillingOrder(plan: 'standard' | 'pro', months: number): Promise<{ id: number; amount: number }> {
+  const { data, error } = await getClient().rpc('create_billing_order', { p_plan: plan, p_months: months })
+  fail(error)
+  const [row] = (data ?? []) as Row[]
+  if (!row) throw new Error('Buyurtma yaratilmadi')
+  return { id: Number(row.id), amount: Number(row.amount) }
 }
 
 export async function myBillingRequests(): Promise<BillingRequest[]> {

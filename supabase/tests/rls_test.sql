@@ -946,4 +946,88 @@ reset role;
 do $$ begin
   if (select count(*) from public.parent_links) <> 1 then raise exception 'FAIL: bitta o''quvchiga bitta havola'; end if;
 end $$;
+-- 7j) Sertifikat: xodim beradi, istalgan kishi (anon) kod bilan tekshiradi; jadval yopiq
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select public.issue_certificate('c1', 'Aziza Karimova', 'IELTS', 'IELTS — kechki', current_date - 90, current_date) as cert_code \gset
+reset role;
+select set_config('qa.cert', :'cert_code', false);
+set role anon;
+do $$ begin
+  if (select student_name from public.verify_certificate(lower(current_setting('qa.cert')))) <> 'Aziza Karimova' then raise exception 'FAIL: sertifikat tekshirilmadi'; end if;
+  if exists (select 1 from public.verify_certificate('0000000000')) then raise exception 'FAIL: soxta kod topildi'; end if;
+  begin
+    perform 1 from public.certificates;
+    raise exception 'FAIL: anon sertifikatlar jadvalini o''qidi';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.issue_certificate('c1', 'Soxta', '', '', null, null);
+    raise exception 'FAIL: anon sertifikat berdi';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+-- 7j2) Sertifikatlar ro'yxati va bekor qilish (xodim), anon tekshiruvida "bekor qilingan"
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  if (select count(*) from public.list_certificates('c1')) < 1 then raise exception 'FAIL: sertifikatlar ro''yxati bo''sh'; end if;
+  perform public.revoke_certificate(current_setting('qa.cert'));
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  if not (select revoked from public.verify_certificate(current_setting('qa.cert'))) then raise exception 'FAIL: bekor qilingan sertifikat haqiqiy ko''rindi'; end if;
+end $$;
+reset role;
+-- 7k) Obuna Payme orqali: buyurtma (narx serverda), tranzaksiya faqat service_role; bajarilsa muddat uzayadi, qaytarilsa qisqaradi
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select id as order_id, amount as order_amount from public.create_billing_order('standard', 2) \gset
+do $$ begin
+  begin
+    perform public.billing_tx_perform('x', 1);
+    raise exception 'FAIL: xodim billing_tx_perform ni chaqirdi';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+select set_config('qa.order', :'order_id', false);
+do $$
+declare
+  v_org uuid := current_setting('qa.org_a')::uuid;
+  v_before timestamptz;
+  v_after timestamptz;
+begin
+  if (select amount from public.billing_requests where id = current_setting('qa.order')::bigint) <> 199000 * 2 * 100 then
+    raise exception 'FAIL: buyurtma summasi serverda hisoblanmadi';
+  end if;
+  select paid_until into v_before from public.organizations where id = v_org;
+  perform public.billing_tx_create('payme-1', current_setting('qa.order')::bigint, 39800000, 1000);
+  begin
+    perform public.billing_tx_create('payme-2', current_setting('qa.order')::bigint, 39800000, 1001);
+    raise exception 'FAIL: bitta buyurtmaga ikkinchi faol tranzaksiya';
+  exception when object_in_use then null; end;
+  perform public.billing_tx_perform('payme-1', 2000);
+  perform public.billing_tx_perform('payme-1', 2001);
+  select paid_until into v_after from public.organizations where id = v_org;
+  if v_after < greatest(coalesce(v_before, now()), now()) + interval '59 days' or v_after > greatest(coalesce(v_before, now()), now()) + interval '63 days' then
+    raise exception 'FAIL: muddat 2 oyga (bir marta) uzaymadi';
+  end if;
+  if (select plan::text from public.organizations where id = v_org) <> 'standard' then raise exception 'FAIL: tarif o''rnatilmadi'; end if;
+  perform public.billing_tx_cancel('payme-1', 5, 3000);
+  if (select paid_until from public.organizations where id = v_org) > v_after - interval '58 days' then raise exception 'FAIL: qaytarilganda muddat qisqarmadi'; end if;
+  if (select state from public.billing_payme_tx where provider_id = 'payme-1') <> -2 then raise exception 'FAIL: holat -2 emas'; end if;
+end $$;
+-- 7l) Push obunasi: xodim o'zinikini saqlaydi va o'chiradi; jadval yopiq; boshqa xodim o'chira olmaydi
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/abc', repeat('B', 87), repeat('a', 22));
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select public.delete_push_subscription('https://fcm.googleapis.com/fcm/send/abc');
+do $$ begin
+  begin
+    perform 1 from public.push_subscriptions;
+    raise exception 'FAIL: push obunalari o''qildi';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  if (select count(*) from public.push_subscriptions) <> 1 then raise exception 'FAIL: boshqa xodim obunani o''chirdi'; end if;
+end $$;
 select 'RLS_OK' as result, :'imported' as imported;

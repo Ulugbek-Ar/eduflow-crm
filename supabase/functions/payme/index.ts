@@ -4,6 +4,7 @@
 // Deploy: supabase functions deploy payme --no-verify-jwt
 import { handlePayme, isPaymeConfig } from '../_shared/payme.ts'
 import { json, loadSecret, paymentStore, serviceClient, UUID } from '../_shared/supabase.ts'
+import { withPaymentPush } from '../_shared/push.ts'
 
 const plain = { 'Cache-Control': 'no-store' }
 
@@ -16,7 +17,8 @@ Deno.serve(async (req) => {
   const response = await handlePayme(body, {
     authorization: req.headers.get('Authorization'),
     config,
-    store: paymentStore(sb, org, 'payme', 'Payme'),
+    // To'lov tushsa — xodimlarga push-bildirishnoma (sozlangan bo'lsa)
+    store: withPaymentPush(sb, org, 'Payme', paymentStore(sb, org, 'payme', 'Payme')),
     now: Date.now(),
     changeKey: async (key) => {
       if (!config) return

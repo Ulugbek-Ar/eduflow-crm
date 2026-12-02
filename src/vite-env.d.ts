@@ -21,6 +21,10 @@ interface ImportMetaEnv {
   readonly VITE_APP_VERSION?: string
   // Obuna to'lovi rekvizitlari (karta yoki hisob raqami, qabul qiluvchi) — Sozlamalar → Tarif
   readonly VITE_BILLING_DETAILS?: string
+  // Obunani Payme orqali to'lash: platformaning Payme kassa (merchant) id'si; kalit — faqat serverda (BILLING_PAYME_KEY)
+  readonly VITE_BILLING_PAYME_MERCHANT?: string
+  // Push-bildirishnomalar: VAPID ochiq kaliti (node scripts/vapid-keys.mjs); maxfiysi — faqat serverda
+  readonly VITE_VAPID_PUBLIC_KEY?: string
   // Landing statistikasi: Yandex Metrika hisoblagichi raqami (bo'sh — o'chiq)
   readonly VITE_YANDEX_METRIKA_ID?: string
 }

@@ -41,6 +41,8 @@ export interface StudentReport {
   debtParts?: Array<{ label: string; debt: number; months: string[] }>
   // v13: oxirgi baholar (engine.customerReports)
   grades?: Array<{ title: string; date: string; score: number; maxScore: number; group: string }>
+  // v1.3.2: uy vazifalari (engine.customerReports)
+  homework?: Array<{ title: string; due: string; note: string; done: boolean; group: string }>
   groups: Array<{ name: string; days: string[]; startTime: string; endTime: string; room: string }>
   // Davomat faqat ikki holatda (ilova bilan bir xil): eski "kechikdi" — keldi, "sababli" — kelmadi
   attendance: { present: number; absent: number; rate: number | null; recent: Array<{ date: string; status: 'present' | 'absent'; group: string }> }
@@ -71,10 +73,15 @@ const TEXT = {
     foreignContact: 'Iltimos, o\'zingizning raqamingizni yuboring (pastdagi tugma orqali).',
     stopped: 'Xabarlar to\'xtatildi. Qayta ulash: /start',
     lang: 'Til: o\'zbekcha 🇺🇿',
-    help: 'Tugmalar: 💳 Qarz · 📅 Davomat · 📊 Baholar · 🗓 Jadval · 📞 Markaz · 🌐 Til. To\'xtatish: /stop',
-    buttons: { debt: '💳 Qarz', attendance: '📅 Davomat', grades: '📊 Baholar', schedule: '🗓 Jadval', lang: '🌐 Til', center: '📞 Markaz', contact: '📱 Telefon raqamni yuborish' },
+    help: 'Tugmalar: 💳 Qarz · 📅 Davomat · 📊 Baholar · 📝 Vazifalar · 🗓 Jadval · 📞 Markaz · 🌐 Til. To\'xtatish: /stop',
+    buttons: { debt: '💳 Qarz', attendance: '📅 Davomat', grades: '📊 Baholar', homework: '📝 Vazifalar', schedule: '🗓 Jadval', lang: '🌐 Til', center: '📞 Markaz', contact: '📱 Telefon raqamni yuborish' },
     grades: (name: string) => `${name} — oxirgi baholar:`,
     noGrades: (name: string) => `${name}: hali baho qo'yilmagan`,
+    homework: (name: string) => `${name} — uy vazifalari:`,
+    noHomework: (name: string) => `${name}: hozircha uy vazifasi yo'q`,
+    due: (date: string) => `muddati ${date}`,
+    hwDone: 'bajarildi ✅',
+    hwOpen: 'bajarilmagan',
     center: (name: string, lines: string[]) => [`📞 ${name || 'O\'quv markazi'}`, ...lines].join('\n'),
     noCenterInfo: 'Markaz telefoni hali kiritilmagan. Savollar bo\'lsa, markazga keling.',
     centerPhone: (phone: string) => `Telefon: ${phone}`,
@@ -109,10 +116,15 @@ const TEXT = {
     foreignContact: 'Пожалуйста, отправьте свой собственный номер (кнопкой ниже).',
     stopped: 'Сообщения отключены. Подключиться снова: /start',
     lang: 'Язык: русский 🇷🇺',
-    help: 'Кнопки: 💳 Долг · 📅 Посещаемость · 📊 Оценки · 🗓 Расписание · 📞 Центр · 🌐 Язык. Отключить: /stop',
-    buttons: { debt: '💳 Долг', attendance: '📅 Посещаемость', grades: '📊 Оценки', schedule: '🗓 Расписание', lang: '🌐 Язык', center: '📞 Центр', contact: '📱 Отправить номер телефона' },
+    help: 'Кнопки: 💳 Долг · 📅 Посещаемость · 📊 Оценки · 📝 Задания · 🗓 Расписание · 📞 Центр · 🌐 Язык. Отключить: /stop',
+    buttons: { debt: '💳 Долг', attendance: '📅 Посещаемость', grades: '📊 Оценки', homework: '📝 Задания', schedule: '🗓 Расписание', lang: '🌐 Язык', center: '📞 Центр', contact: '📱 Отправить номер телефона' },
     grades: (name: string) => `${name} — последние оценки:`,
     noGrades: (name: string) => `${name}: оценок пока нет`,
+    homework: (name: string) => `${name} — домашние задания:`,
+    noHomework: (name: string) => `${name}: домашних заданий пока нет`,
+    due: (date: string) => `срок ${date}`,
+    hwDone: 'выполнено ✅',
+    hwOpen: 'не выполнено',
     center: (name: string, lines: string[]) => [`📞 ${name || 'Учебный центр'}`, ...lines].join('\n'),
     noCenterInfo: 'Телефон центра пока не указан. По вопросам обращайтесь в центр.',
     centerPhone: (phone: string) => `Телефон: ${phone}`,
@@ -150,14 +162,14 @@ export function money(amount: number, currency: string, lang: Lang): string {
 // 'YYYY-MM-DD' -> 'DD.MM.YYYY'
 const displayDate = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`
 
-type Command = 'start' | 'stop' | 'lang' | 'debt' | 'attendance' | 'grades' | 'schedule' | 'center' | 'other'
+type Command = 'start' | 'stop' | 'lang' | 'debt' | 'attendance' | 'grades' | 'homework' | 'schedule' | 'center' | 'other'
 
 export function parseInput(text: string): { command: Command; arg: string } {
   const value = text.trim()
   const [head, ...rest] = value.split(/\s+/)
   const lower = (head ?? '').toLowerCase().replace(/@\w+$/, '')
   const arg = rest.join(' ')
-  const button = (key: 'debt' | 'attendance' | 'grades' | 'schedule' | 'lang' | 'center') => value === TEXT.uz.buttons[key] || value === TEXT.ru.buttons[key]
+  const button = (key: 'debt' | 'attendance' | 'grades' | 'homework' | 'schedule' | 'lang' | 'center') => value === TEXT.uz.buttons[key] || value === TEXT.ru.buttons[key]
   if (lower === '/start') return { command: 'start', arg }
   if (lower === '/stop') return { command: 'stop', arg: '' }
   if (lower === '/til' || lower === '/lang' || button('lang')) return { command: 'lang', arg: '' }
@@ -165,11 +177,12 @@ export function parseInput(text: string): { command: Command; arg: string } {
   if (lower === '/davomat' || button('attendance')) return { command: 'attendance', arg: '' }
   if (lower === '/jadval' || button('schedule')) return { command: 'schedule', arg: '' }
   if (lower === '/baholar' || lower === '/grades' || button('grades')) return { command: 'grades', arg: '' }
+  if (lower === '/vazifa' || lower === '/homework' || button('homework')) return { command: 'homework', arg: '' }
   if (lower === '/aloqa' || lower === '/markaz' || lower === '/contact' || button('center')) return { command: 'center', arg: '' }
   return { command: 'other', arg: '' }
 }
 
-export function formatReports(kind: 'debt' | 'attendance' | 'grades' | 'schedule', reports: readonly StudentReport[], lang: Lang): string {
+export function formatReports(kind: 'debt' | 'attendance' | 'grades' | 'homework' | 'schedule', reports: readonly StudentReport[], lang: Lang): string {
   const t = TEXT[lang]
   return reports
     .map((r) => {
@@ -181,6 +194,14 @@ export function formatReports(kind: 'debt' | 'attendance' | 'grades' | 'schedule
         for (const p of parts) lines.push(t.debtPart(p.label, money(p.debt, r.currency, lang), p.months.join(', ')))
         // To'lov havolasi — xabar ostidagi tugma (payButtons), matnda uzun URL yo'q
         return lines.join('\n')
+      }
+      if (kind === 'homework') {
+        const list = r.homework ?? []
+        if (list.length === 0) return t.noHomework(r.name)
+        return [
+          t.homework(r.name),
+          ...list.map((h) => `• ${h.title} — ${t.due(displayDate(h.due).slice(0, 5))}, ${h.done ? t.hwDone : t.hwOpen} (${h.group})${h.note ? `\n  ${h.note}` : ''}`),
+        ].join('\n')
       }
       if (kind === 'grades') {
         const grades = r.grades ?? []
@@ -285,6 +306,7 @@ export async function handleUpdate(update: unknown, store: BotStore, orgName: st
     case 'debt':
     case 'attendance':
     case 'grades':
+    case 'homework':
     case 'schedule': {
       if (linked.length === 0) return reply(t.notLinked, 'contact')
       const reports = await store.reports(
@@ -331,7 +353,8 @@ export async function parseLinkCode(secret: string, code: string): Promise<strin
 // ===== Bot API =====
 export function keyboardMarkup(keyboard: Keyboard, lang: Lang): Record<string, unknown> {
   const b = TEXT[lang].buttons
-  if (keyboard === 'menu') return { keyboard: [[{ text: b.debt }, { text: b.attendance }], [{ text: b.grades }, { text: b.schedule }], [{ text: b.center }, { text: b.lang }]], resize_keyboard: true }
+  if (keyboard === 'menu')
+    return { keyboard: [[{ text: b.debt }, { text: b.attendance }], [{ text: b.grades }, { text: b.homework }], [{ text: b.schedule }, { text: b.center }], [{ text: b.lang }]], resize_keyboard: true }
   if (keyboard === 'contact') return { keyboard: [[{ text: b.contact, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true }
   return { remove_keyboard: true }
 }

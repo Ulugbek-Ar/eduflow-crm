@@ -20,14 +20,19 @@ import { Certificate } from '../print/Certificate'
 import type { CertificateData } from '../print/Certificate'
 import { Button, IconButton } from '../ui/Button'
 import { Modal } from '../ui/Modal'
+import { issueCertificate } from '../../data/supabase'
+import { routeHref } from '../../router'
+import { useToast } from '../../hooks/useToast'
 
 // Faqat bulutli rejimda va bot ulangan bo'lsa yuklanadi
 const ParentBot = lazy(() => import('./ParentBot').then((m) => ({ default: m.ParentBot })))
 const ParentLink = lazy(() => import('./ParentLink').then((m) => ({ default: m.ParentLink })))
+const CertificateList = lazy(() => import('./CertificateList').then((m) => ({ default: m.CertificateList })))
 
 export function CustomerDetail({ customerId }: { customerId: string }) {
   const { getCustomer, transactions, courses, groups, enrollments, attendance, exams, teachers, money, openModal, closeModal, deleteCustomer, updateCustomer, formatDate, settings, debtContext, getBranch } = useDashboard()
   const confirm = useConfirm()
+  const toast = useToast()
   const can = useCan()
   const actor = useAuditActor()
   const cloudOrgId = useCloudOrgId()
@@ -187,6 +192,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       {cloudOrgId && can('customers.edit') && (
         <Suspense fallback={null}>
           <ParentLink customerId={customer.id} name={customer.name} />
+          <CertificateList customerId={customer.id} formatDate={formatDate} />
         </Suspense>
       )}
 
@@ -226,8 +232,8 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
                     <IconButton
                       icon="fileText"
                       label={tr('Sertifikat: {0}', { 0: group?.name ?? '' })}
-                      onClick={() =>
-                        setCertificate({
+                      onClick={() => {
+                        const data: CertificateData = {
                           studentName: customer.name,
                           courseName: groupCourse?.name ?? group?.name ?? '',
                           groupName: group?.name ?? '',
@@ -238,8 +244,16 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
                           teacherName: teachers.find((t) => t.id === group?.teacherId)?.name,
                           number: `${new Date().getFullYear()}-${e.id.replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase()}`,
                           issuedAt: new Date().toISOString(),
-                        })
-                      }
+                        }
+                        // Bulut: sertifikat ro'yxatga yoziladi va tekshirish kodi oladi (/verify?c=...)
+                        if (!cloudOrgId || !can('customers.edit')) return setCertificate(data)
+                        issueCertificate({ customerId: customer.id, student: data.studentName, course: data.courseName, group: data.groupName, start: e.startDate, end: e.endDate })
+                          .then((code) => setCertificate({ ...data, number: code, verifyUrl: `${window.location.origin}${routeHref('verify')}?c=${code}` }))
+                          .catch(() => {
+                            toast.error(tr('Tekshirish kodi olinmadi (internet?) — sertifikat kodsiz chop etiladi'))
+                            setCertificate(data)
+                          })
+                      }}
                     />
                     {balance !== 0 && (
                       <span className={balance < 0 ? 'text-danger strong' : 'text-success'}>

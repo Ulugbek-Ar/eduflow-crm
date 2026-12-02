@@ -28,6 +28,7 @@ export interface CloudAuthExtras {
   // Obuna to'lovi: "To'lov qildim" so'rovi (sotuvchi tasdiqlaydi) va so'rovlar holati
   requestPayment: (input: { plan: 'standard' | 'pro'; months: number; method: BillingMethod; note: string }) => Promise<ActionResult>
   billingRequests: () => Promise<BillingRequest[]>
+  createBillingOrder: (plan: 'standard' | 'pro', months: number) => Promise<{ id: number; amount: number }>
   fetchBackup: (id: number) => Promise<StoredData>
   // Serverga ulanib bo'lmadi (internet yo'q yoki server javob bermadi) — seans saqlangan, qayta urinish mumkin
   connectionError?: boolean

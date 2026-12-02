@@ -5,7 +5,9 @@ import { PLANS } from '../../constants/plans'
 import type { BillingMethod, BillingRequest } from '../../data/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { useToast } from '../../hooks/useToast'
-import { tr } from '../../i18n'
+import { getLang, tr } from '../../i18n'
+import { routeHref } from '../../router'
+import { billingCheckoutUrl } from '../../utils/paymentLinks'
 import { formatDateWith, formatNumber } from '../../utils/format'
 import { useDashboard } from '../../context/useDashboard'
 import { Badge } from '../ui/Badge'
@@ -14,6 +16,8 @@ import { Input } from '../ui/Input'
 import { Select } from '../ui/Select'
 
 const DETAILS = (import.meta.env.VITE_BILLING_DETAILS ?? '').trim()
+const PAYME_MERCHANT = (import.meta.env.VITE_BILLING_PAYME_MERCHANT ?? '').trim()
+
 const METHODS: Array<{ value: BillingMethod; label: string }> = [
   { value: 'click', label: 'Click' },
   { value: 'payme', label: 'Payme' },
@@ -52,8 +56,20 @@ export function BillingRequestForm() {
   }, [list, attempt])
 
   if (!cloud || hidden || !roleCan(user?.role, 'settings.manage')) return null
-  const pending = requests?.find((r) => r.status === 'pending')
+  // Tugallanmagan Payme buyurtmasi "ko'rib chiqilmoqda" emas (to'lanmagan bo'lishi mumkin)
+  const pending = requests?.find((r) => r.status === 'pending' && r.method !== 'payme')
   const price = (paidPlans.find((p) => p.id === plan)?.priceMonthly ?? 0) * months
+
+  const payOnline = async () => {
+    setBusy(true)
+    try {
+      const order = await cloud.createBillingOrder(plan, months)
+      window.location.assign(billingCheckoutUrl(PAYME_MERCHANT, order.id, order.amount, getLang(), `${window.location.origin}${routeHref('app')}#settings`))
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : tr('Tarmoq xatosi. Qayta urinib ko\'ring.'))
+      setBusy(false)
+    }
+  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -99,7 +115,12 @@ export function BillingRequestForm() {
           <Select label={tr('To\'lov usuli')} value={method} onChange={(e) => setMethod(e.target.value as BillingMethod)} options={METHODS} />
           <Input label={tr('Izoh (ixtiyoriy)')} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={tr('Masalan: chek raqami yoki to\'lovchi ismi')} />
           <p className="muted billing-total">{tr('Jami: {0} so\'m', { 0: formatNumber(price) })}</p>
-          <Button type="submit" disabled={busy}>
+          {PAYME_MERCHANT && (
+            <Button type="button" disabled={busy} onClick={() => void payOnline()}>
+              {tr('Payme orqali to\'lash')}
+            </Button>
+          )}
+          <Button type="submit" variant={PAYME_MERCHANT ? 'ghost' : 'primary'} disabled={busy}>
             {busy ? tr('Yuborilmoqda...') : tr('To\'lov qildim')}
           </Button>
         </form>

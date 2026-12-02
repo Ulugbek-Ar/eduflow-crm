@@ -18,6 +18,7 @@ export const SPA_ROUTES = [
   { path: 'terms', label: 'Foydalanish shartlari', noindex: false },
   { path: 'owner', label: 'Sotuvchi paneli', noindex: true },
   { path: 'parent', label: 'Ota-onalar kabineti', noindex: true },
+  { path: 'verify', label: 'Sertifikatni tekshirish', noindex: true },
 ]
 
 const unescapeHtml = (value) => value.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&amp;', '&')

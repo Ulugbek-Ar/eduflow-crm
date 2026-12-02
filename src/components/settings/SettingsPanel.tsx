@@ -23,6 +23,7 @@ import { DataSettings } from './DataSettings'
 import { LogoUpload } from './LogoUpload'
 import { PlanSettings } from './PlanSettings'
 import { ProfileSettings } from './ProfileSettings'
+import { PushSettings } from './PushSettings'
 import { SecuritySettings } from './SecuritySettings'
 
 // Faqat bulutli rejimda yuklanadi (Supabase mijozi lokal rejimda kerak emas)
@@ -356,6 +357,7 @@ export function SettingsPanel() {
 
         <SettingsCard id="profile" title={tr('Profil va xavfsizlik')} description={tr('Header\'dagi profil menyusida ko\'rinadi; kirish logini va paroli')}>
           <ProfileSettings />
+          <PushSettings />
           <h3 className="settings-subtitle">{tr('Login va parol')}</h3>
           <SecuritySettings />
         </SettingsCard>

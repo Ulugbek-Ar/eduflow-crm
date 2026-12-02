@@ -277,6 +277,7 @@ export function CloudAuthProvider({ children }: { children: ReactNode }) {
       listBackups: () => cloudApi.listBackups(),
       requestPayment: (input) => run(() => cloudApi.requestSubscriptionPayment(input), false),
       billingRequests: () => cloudApi.myBillingRequests(),
+      createBillingOrder: (plan, months) => cloudApi.createBillingOrder(plan, months),
       fetchBackup: (id) => cloudApi.fetchBackup(id),
       connectionError: state.connectionError,
       retry: () => {
