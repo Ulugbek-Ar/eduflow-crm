@@ -3320,7 +3320,6 @@ ol.steps-list {
 
 @media (max-width: 768px) {
   .demo-bar {
-    flex-wrap: nowrap;
     gap: 8px;
     padding: 6px 16px;
   }
@@ -3657,10 +3656,11 @@ ol.steps-list {
   }
 
   .mobile-nav {
-    position: fixed;
-    right: 0;
+    /* Menyu oqimda qoladi: safe-area va yozuv balandligi ham hisobga olinadi. */
+    order: 1;
+    margin-top: auto;
+    position: sticky;
     bottom: 0;
-    left: 0;
     z-index: 20;
     display: flex;
     gap: 2px;
@@ -3668,10 +3668,6 @@ ol.steps-list {
     border-top: 1px solid var(--border);
     background: var(--header-bg);
     backdrop-filter: blur(8px);
-  }
-
-  .main {
-    padding-bottom: calc(88px + env(safe-area-inset-bottom));
   }
 
   .toast-region {
@@ -4462,7 +4458,9 @@ ol.steps-list {
 @media (max-width: 768px) {
   .app,
   .app.is-collapsed {
-    grid-template-columns: minmax(0, 1fr);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
   }
 
   .sidebar-collapse {
