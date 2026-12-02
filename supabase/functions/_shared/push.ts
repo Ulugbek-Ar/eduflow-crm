@@ -21,11 +21,26 @@ function vapid() {
 }
 
 // roles — qaysi xodimlarga (masalan, to'lovlarni ko'radiganlar)
-export async function notifyOrg(sb: SupabaseClient, org: string, message: PushMessage, roles: readonly string[]): Promise<number> {
+export async function notifyOrg(
+  sb: SupabaseClient,
+  org: string,
+  message: PushMessage,
+  roles: readonly string[],
+  transactionIds: readonly string[],
+): Promise<number> {
   const keys = vapid()
   if (!keys) return 0
-  const { data: staff } = await sb.from('profiles').select('id').eq('organization_id', org).eq('status', 'active').in('role', [...roles])
-  const ids = ((staff ?? []) as Row[]).map((r) => String(r.id))
+  // To'liq summa faqat barcha qismlarni ko'ra oladigan xodimlarga yuboriladi.
+  const { data: parts } = transactionIds.length
+    ? await sb.from('transactions').select('branch_id').eq('organization_id', org).in('id', transactionIds)
+    : { data: null }
+  const firstBranch = parts?.[0]?.branch_id
+  const sharedBranch = firstBranch && parts?.length === transactionIds.length && parts.every((part) => part.branch_id === firstBranch)
+    ? firstBranch : null
+  const { data: staff } = await sb.from('profiles').select('id, branch_id').eq('organization_id', org).eq('status', 'active').in('role', [...roles])
+  const ids = ((staff ?? []) as Row[])
+    .filter((user) => user.branch_id === null || user.branch_id === sharedBranch)
+    .map((r) => String(r.id))
   if (!ids.length) return 0
   const { data: subs } = await sb.from('push_subscriptions').select('endpoint, p256dh, auth').eq('organization_id', org).in('user_id', ids)
   let sent = 0
@@ -54,7 +69,7 @@ export function withPaymentPush(sb: SupabaseClient, org: string, label: string, 
           const { data } = await sb.from('customers').select('name').eq('organization_id', org).eq('id', tx.customerId).maybeSingle()
           name = String((data as Row | null)?.name ?? '')
         }
-        await notifyOrg(sb, org, { title: `To'lov qabul qilindi (${label})`, body: `${name ? `${name} — ` : ''}${som} so'm`, url: '/app#finance' }, PAYMENT_ROLES).catch(() => 0)
+        await notifyOrg(sb, org, { title: `To'lov qabul qilindi (${label})`, body: `${name ? `${name} — ` : ''}${som} so'm`, url: '/app#finance' }, PAYMENT_ROLES, tx.transactionIds ?? []).catch(() => 0)
       }
       return tx
     },

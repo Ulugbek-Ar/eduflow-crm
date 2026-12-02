@@ -40,7 +40,7 @@ describe('Sotuvchi paneli', () => {
     const kpis = screen.getByRole('region', { name: 'Umumiy ko\'rsatkichlar' })
     expect(plain(kpis.textContent)).toContain('797 000 so\'m')
 
-    const table = screen.getByRole('table')
+    const table = within(screen.getByRole('region', { name: 'Markazlar' })).getByRole('table')
     expect(within(table).getAllByRole('row')).toHaveLength(9)
     await user.selectOptions(screen.getByLabelText('Holat'), 'expiring')
     expect(within(table).getAllByRole('row').map((r) => r.querySelector('strong')?.textContent).filter(Boolean)).toEqual(['English Hub', 'Matematika markazi'])

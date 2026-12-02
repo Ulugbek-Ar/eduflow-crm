@@ -1,0 +1,51 @@
+# EduFlow CRM v1.3.3 sotuvga tayyorlik auditi
+
+**Baza** — `main` dagi `09c7ba06`. Sinovlar sun’iy markazlar bilan Chromium, PostgreSQL 16.16, GoTrue, PostgREST va Deno’da bajarildi. Production bazasiga murojaat qilinmadi.
+
+**Qaror** — tekshirilgan CRM jarayonlari mahalliy muhitda o‘tdi. Tashqi to‘lov va xabar yetkazish xizmatlarini sotuvga tayyor deb tasdiqlash uchun provayder sinov hisoblari bilan qabul sinovi qolgan.
+
+## Topilmalar
+
+| Daraja | Holat | Ta’sir va dalil |
+| --- | --- | --- |
+| CRITICAL | Tekshirilgan doirada topilmadi | Qamrov va cheklovlar quyida berilgan. |
+| HIGH | Tuzatildi | Onlayn to‘lov push-xabarida o‘quvchi ismi va summa boshqa filial kassiriga ham yuborilishi mumkin edi. Avval oluvchilar ro‘yxatiga ikkala filial kirgan. Endi oluvchilar kassadagi haqiqiy yozuvlarning filialiga qarab tanlanadi. Bir nechta filialga bo‘lingan yoki qismlari to‘liq topilmagan to‘lovning umumiy summasi faqat filial cheklovisiz xodimga yuboriladi. Deno’da to‘rtta regressiya ssenariysi o‘tdi. |
+| HIGH | Tuzatildi | Arxivlangan o‘qituvchining tarixiy maoshi tushumsiz oy hisobotidan yo‘qolgan. Testda ikkita faol o‘quvchi uchun 300 000 so‘m qolishi kerak edi, avval hisobot bo‘sh chiqqan. Endi o‘sha oyda faol o‘quvchisi bo‘lgan o‘qituvchi hisobotga kiradi. |
+| MEDIUM | Tuzatildi | Eski formatdagi, guruhga biriktirilmagan mijozlar bo‘yicha qarz ro‘yxati har bir mijoz uchun barcha tranzaksiyalarni qayta ko‘rgan. Kirimlar mijoz bo‘yicha bir marta guruhlandi. 100 mijozlik regressiya hisob natijasini va yozuvlarni o‘qish sonini tekshiradi. Brauzer va server bir xil mantiqdan foydalanishi uchun server moduli qayta yig‘ildi. |
+| LOW | Tuzatildi | Sotuvchi paneli testida ikkinchi jadval yuklanganda umumiy jadval selektori ikkala jadvalni ham topgan. Endi test “Markazlar” bo‘limidagi jadvalni tanlaydi. Qatorlar, tarif va holat tekshiruvlari bajariladi. |
+
+## Avvalgi QA hisobotlari
+
+`qa-audit` tarmog‘idagi `qa-reports/REPORT.md` v1.2.2 bazasini, `FIX-REMAINING.md` esa oraliq holatni tasvirlaydi. Ular v1.3.3 changelogi, tegishli kod va bajarilgan regressiya testlari bilan solishtirildi. Misol uchun, QA-14 filial ustuni, QA-21 onlayn chekda provayder nomi, QA-23 sotuvchi paneli tarjimasi va B-06 eski qarzning to‘lov muddati uchun yechimlar bazada bor. Ular qayta yozilmadi. QA-04 bo‘yicha savdo tashkilotining rekvizitlarini kiritish hali egasiga bog‘liq.
+
+## Sinov dalillari
+
+| Yo‘nalish | Bajarilgan tekshiruv va natija |
+| --- | --- |
+| Asosiy tekshiruv | Node.js 22.23.5 bilan `npm run check` o‘tdi. TypeScript, lint, 116 fayldagi 723 Vitest testi, ishlab chiqarish uchun yig‘ish va server hisob modulini solishtirish muvaffaqiyatli. |
+| Desktop va mobil | `PW_CHROMIUM_PATH=/usr/bin/chromium npm run e2e -- --workers=2` orqali 26 ssenariy o‘tdi, 8 tasi repodagi qurilma sharti bilan o‘tkazib yuborildi. Ro‘yxatdan o‘tish, mijoz, to‘lov va chek, guruh, davomat, qarzning yopilishi, CSV importi, o‘qituvchi huquqlari hamda PWA sinovlari qamrab olindi. |
+| Sahifalar va konsol | `/`, `/app`, `/owner`, `/parent`, `/verify`, `/privacy`, `/terms`, `/404` va demo administratorining 11 bo‘limi ochildi. Ommaviy marshrutlar va vizual yurishda sahifa hamda brauzer konsoli xatolari qayd etilmadi. Ota-ona va sertifikat sahifalarida havolasiz boshlang‘ich holat ko‘rildi. Sertifikatni chiqarish va tekshirish RPC’lari SQL sinovida bajarildi. |
+| Tugmalar va formalar | Desktop demo administratorining 11 bo‘limida asosiy kontent ichidagi 226 ta bo‘lim/tugma nomi juftligi bosildi. Jadval ko‘rinishi yoki filtr o‘zgargach topilmagan 36 ta tugma yangi brauzer kontekstida qayta tekshirildi. Bosish tekshiruvi har bir amalning oxirgi biznes natijasini tasdiqlamaydi. Forma yuborish va natijani tekshirish uchun yuqoridagi E2E ssenariylari ishlatildi. |
+| Moliya | Qarz, avans, kutilayotgan to‘lov, guruh almashishi, davomat, foizli, belgilangan va o‘quvchi boshiga maosh hisoblari mavjud testlardan o‘tdi. E2E to‘lovdan keyin chekni ochish va qarzning yopilishini ham tekshirdi. |
+| Supabase Auth va izolyatsiya | Mahalliy GoTrue’da ro‘yxatdan o‘tish, parol bilan kirish va sessiyani yangilash o‘tdi. GoTrue tokeni bilan PostgREST orqali markaz yaratildi, mijoz yozildi va ikkinchi sessiyada o‘qildi. Alohida PostgreSQL 16 bazasida repodagi barcha migratsiyalar va `supabase/tests/run-local.sh` bajarildi, natija `RLS_OK`. Ushbu SQL to‘plami auth kontekstini stub orqali beradi va tashkilotlar, rollar, filiallar, zaxira, billing hamda push obunalarini tekshiradi. |
+| Edge va provayderlar | Sakkizta Edge Function `deno check` dan o‘tdi. Mahalliy HTTP so‘rovlari haqiqiy Deno handler, PostgREST va PostgreSQL orqali bajarildi. Payme uchun summani tekshirish, tranzaksiya yaratish, bajarish va holatini olish, Click uchun prepare va complete o‘tdi. Har birida bazada yakunlangan tranzaksiya va bitta kassa yozuvi tekshirildi. So‘rovlarni mahalliy test klienti yubordi. |
+| Telegram, SMS, push | Bot javoblari, Eskiz tokenini yangilash va yuborish, xabar navbati, Web Push shifrlashi hamda obuna mantiqi avtomatik testlarda tekshirildi. Push oluvchilarini tekshirgan to‘rtta Deno testi PostgREST javoblarini modellashtiradi. Tashqi tarmoq orqali xabar yetkazilishi tasdiqlanmadi. |
+| Offline va tiklash | Chromium tarmog‘i uzilganida forma orqali mijoz qo‘shildi. O‘zgarish brauzerning yuborish navbatida saqlandi. Aloqa tiklanib sahifa yangilangach, PostgreSQL’da aynan bitta yozuv topildi, navbat bo‘shadi. Baza nusxasi `pg_dump` bilan olindi va boshqa bo‘sh bazaga tiklandi. Mijozlar, tranzaksiyalar, davomat va obuna to‘lovi so‘rovlarining mazmuni solishtirildi. Ilovadagi JSON importini tasdiqlash va buzilgan faylni rad etish komponent testlarida o‘tdi. |
+| Hajm va tezlik | 10 000 mijoz va 10 000 kirim bilan eski formatdagi qarz hisobining uch o‘lchov medianasi 1298,8 ms dan 49,8 ms ga tushdi. Har bir qarzning qiymati tekshirildi. Alohida Chromium sinovida CloudSync orqali 5000 mijoz va 5000 tranzaksiya PostgreSQL’ga 7,31 soniyada yozildi. To‘liq snapshot 8,77 soniyada yuklandi, ikkala ro‘yxat soni va mijoz ID’lari tekshirildi. Bu vaqtlar mahalliy test shlyuzini ham o‘z ichiga oladi. |
+| Vizual regressiya | Asl commit va tuzatilgan nusxada 8 marshrut va 11 CRM bo‘limi 390×844 hamda 1440×900 o‘lchamlarda, light va dark rejimlarida solishtirildi. Vaqt mahkamlandi. 76 juft PNG kadrning piksel farqi nol. |
+
+## O‘zgargan fayllar
+
+| Daraja | Fayllar |
+| --- | --- |
+| HIGH | `supabase/functions/_shared/push.ts`, `payments.ts`, `supabase.ts`, `push_test.ts` (shu katalogda), `.github/workflows/ci.yml` — push oluvchilari va regressiyani CI’da bajarish. |
+| HIGH | `src/utils/payroll.ts`, `src/utils/payroll.test.ts` — tarixiy maosh hisoboti. |
+| MEDIUM | `src/utils/debts.ts`, `src/utils/debts.test.ts`, `supabase/functions/_shared/generated/engine.js` — qarz hisobi tezligi. |
+| LOW | `src/owner/Owner.test.tsx` — testning jadval tanlovi. `qa-reports/PRODUCTION-1.3.3.md` — ushbu hisobot. |
+
+## Ochiq masalalar
+
+- **HIGH** — Payme va Click tashqi sandboxida to‘lov va bekor qilish, Telegram, Eskiz SMS va haqiqiy qurilmaga push yetkazilishi tekshirilmagan. Bu muhitda tegishli provayder test hisoblari ulanmagan.
+- **MEDIUM** — Mahalliy ikkita sessiya va offline qayta yuborish tekshirildi. Supabase Realtime orqali ikkita qurilma o‘rtasida jonli hodisa tarqalishi, staging’dagi SMTP tasdiqlashi va haqiqiy iOS Safari tekshirilmagan.
+- **MEDIUM** — Test yig‘ilishida `VITE_LEGAL_COMPANY` va `VITE_LEGAL_ADDRESS` berilmagani haqida ogohlantirish chiqdi. Ommaviy taklif va maxfiylik sahifalarini sotuv oldidan haqiqiy rekvizitlar bilan tekshirish kerak. Production sozlamalari bu auditda o‘qilmadi.
+- **LOW** — Vizual taqqoslash belgilangan ekran holatlarini qamrab oladi. Barcha ichki modal, rol, til va qurilma kombinatsiyasiga to‘liq vizual yoki funksional qamrov da’vo qilinmaydi.

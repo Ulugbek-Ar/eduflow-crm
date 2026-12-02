@@ -436,7 +436,15 @@ function customerDebt(customer, courses, transactions, now = /* @__PURE__ */ new
 }
 function computeDebts(customers, courses, transactions, now = /* @__PURE__ */ new Date(), ctx = {}) {
 	const p = prepare(customers, courses, transactions, ctx);
-	return customers.map((c) => rowFor(c, courses, transactions, p, now)).filter((row) => row !== null && row.debt > 0).sort((a, b) => b.debt - a.debt || a.customer.name.localeCompare(b.customer.name));
+	const byCustomer = /* @__PURE__ */ new Map();
+	for (const transaction of transactions) {
+		const id = transaction.customerId;
+		if (!id || transaction.type !== "income") continue;
+		const own = byCustomer.get(id);
+		if (own) own.push(transaction);
+		else byCustomer.set(id, [transaction]);
+	}
+	return customers.map((c) => rowFor(c, courses, byCustomer.get(c.id) ?? [], p, now)).filter((row) => row !== null && row.debt > 0).sort((a, b) => b.debt - a.debt || a.customer.name.localeCompare(b.customer.name));
 }
 // src/utils/format.ts
 var GROUP = "\xA0";

@@ -73,6 +73,7 @@ function toTx(r: Row): PaymentTx {
     reason: num(r.reason),
     account: (r.account ?? {}) as Record<string, string>,
     isTest: r.is_test === true,
+    transactionIds: Array.isArray(r.transaction_ids) ? r.transaction_ids.map(String) : [],
   }
 }
 

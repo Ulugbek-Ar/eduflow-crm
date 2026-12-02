@@ -100,6 +100,13 @@ describe('o\'qituvchi maoshi', () => {
     expect(payrollTotals(rows)).toEqual({ revenue: 1_380_000, salary: 432_000 + 300_000 + 5_000_000, paid: 2_000_000, remaining: 300_000 + 5_000_000 })
   })
 
+  it("arxivlangan o'qituvchining tarixiy oyi: tushum bo'lmasa ham o'quvchi uchun maosh qoladi", () => {
+    const archived: Teacher = { ...teacherB, status: 'archived' }
+    const history = { ...ctx, teachers: [archived], transactions: [] }
+    expect(payrollReport('2026-11', history)).toMatchObject([{ activeStudents: 2, salary: 300_000, remaining: 300_000 }])
+    expect(payrollReport('2026-08', history)).toEqual([])
+  })
+
   it('yordamchilar', () => {
     expect(monthBounds('2026-02')).toEqual({ from: '2026-02-01', to: '2026-02-28' })
     expect(shiftPeriod('2026-01', -1)).toBe('2025-12')

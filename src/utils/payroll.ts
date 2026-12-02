@@ -102,7 +102,7 @@ export function payrollRow(teacher: Teacher, period: string, ctx: PayrollContext
 export function payrollReport(period: string, ctx: PayrollContext): PayrollRow[] {
   return ctx.teachers
     .map((teacher) => payrollRow(teacher, period, ctx))
-    .filter((row) => row.teacher.status === 'active' || row.revenue > 0 || row.paid > 0)
+    .filter((row) => row.teacher.status === 'active' || row.activeStudents > 0 || row.revenue > 0 || row.paid > 0)
     .sort((a, b) => a.teacher.name.localeCompare(b.teacher.name))
 }
 
