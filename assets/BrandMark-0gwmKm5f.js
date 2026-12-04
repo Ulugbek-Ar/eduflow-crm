@@ -1,0 +1,1 @@
+import{H as e,t}from"./index-NzxMgYnI.js";import{i as n}from"./cx-yx9ijdkv.js";import{a as r}from"./navigation-BtbF_V2x.js";var i=n(),a=t();function o(t){let n=(0,i.c)(2),{size:o}=t,s=o===void 0?20:o,c;return n[0]===s?c=n[1]:(c=e?(0,a.jsx)(`img`,{src:e,alt:``,className:`logo-image brand-logo`}):(0,a.jsx)(r,{name:`logo`,size:s}),n[0]=s,n[1]=c),c}export{o as t};

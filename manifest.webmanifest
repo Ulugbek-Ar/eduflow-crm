@@ -1,0 +1,33 @@
+{
+  "name": "EduFlow CRM",
+  "short_name": "EduFlow",
+  "description": "o'quv markazlari uchun CRM: lidlar, guruhlar, dars jadvali, davomat, to'lovlar, qarzdorlar, kassa va hisobotlar bitta panelda",
+  "lang": "uz",
+  "id": "/eduflow-crm/app",
+  "start_url": "/eduflow-crm/app",
+  "scope": "/eduflow-crm/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#4f46e5",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/eduflow-crm/pwa-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/eduflow-crm/pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/eduflow-crm/pwa-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
