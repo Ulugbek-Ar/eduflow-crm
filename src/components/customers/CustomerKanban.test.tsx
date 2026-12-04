@@ -55,6 +55,11 @@ describe('Kanban (sotuv voronkasi)', () => {
     expect(within(column('O\'ylayapti')).getByRole('article', { name: /Aziza Karimova/ })).toBeTruthy()
     expect(within(column('Yangi')).getByLabelText('1 ta mijoz')).toBeTruthy()
     expect(storedStatus('c1')).toBe('thinking')
+    fireEvent.drop(column("O'ylayapti"), { dataTransfer })
+    const [aziza] = JSON.parse(localStorage.getItem('apex:customers') ?? '[]')
+    expect(aziza.stageHistory).toEqual([expect.objectContaining({
+      from: 'new', to: 'thinking', userName: 'Dilshod Karimov', userId: expect.any(String), at: expect.any(String),
+    })])
   })
 
   it('klaviatura: bosqich menyusi va Alt + strelka', async () => {

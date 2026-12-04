@@ -18,6 +18,8 @@ async function openDetail(data: Parameters<typeof renderSignedIn>[0]) {
 describe('Mijoz kartasi: bosqich va o\'qish muddati', () => {
   it('bosqich kartaning o\'zida o\'zgaradi; "To\'lov qildi" ga o\'tilganda sana yoziladi, chiqilganda o\'chadi', async () => {
     const { user, drawer } = await openDetail({ customers: [makeCustomer({ status: 'thinking' })] })
+    const history = within(drawer).getByRole('region', { name: 'Sotuv bosqichlari tarixi' })
+    expect(within(history).getByText("Bosqich o'zgarishlari hali qayd etilmagan.")).toBeTruthy()
     await user.selectOptions(within(drawer).getByLabelText('Bosqichni o\'zgartirish'), 'paid')
     expect(stored()[0].status).toBe('paid')
     expect(stored()[0].paidAt?.slice(0, 10)).toBe(new Date().toISOString().slice(0, 10))
@@ -27,6 +29,12 @@ describe('Mijoz kartasi: bosqich va o\'qish muddati', () => {
 
     await user.selectOptions(within(drawer).getByLabelText('Bosqichni o\'zgartirish'), 'cancelled')
     expect(stored()[0]).not.toHaveProperty('paidAt')
+    const rows = within(history).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].textContent).toContain("To'lov qildi → Bekor qilindi")
+    expect(rows[1].textContent).toContain("O'ylayapti → To'lov qildi")
+    expect(rows[1].textContent).toContain('Dilshod Karimov')
+    expect(rows[1].querySelector('time')?.textContent).toMatch(/\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}/)
   })
 
   it('kurs muddati tugagan bo\'lsa "Tugagan" va qarz yo\'q', async () => {

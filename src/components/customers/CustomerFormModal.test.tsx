@@ -79,6 +79,11 @@ describe('Yangi mijoz formasi (voronka)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Mijozni tahrirlash' })
     await user.selectOptions(within(dialog).getByLabelText('Bosqich'), 'paid')
     await user.click(within(dialog).getByRole('button', { name: 'Saqlash' }))
-    expect((JSON.parse(localStorage.getItem('apex:customers') ?? '[]') as Array<{ status: string }>)[0].status).toBe('paid')
+    const saved = () => JSON.parse(localStorage.getItem('apex:customers') ?? '[]')[0]
+    expect(saved()).toMatchObject({ status: 'paid', stageHistory: [{ from: 'new', to: 'paid', userName: 'Dilshod Karimov' }] })
+    const history = saved().stageHistory
+    await user.click(screen.getByRole('button', { name: 'Aziza Karimovani tahrirlash' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Saqlash' }))
+    expect(saved().stageHistory).toEqual(history)
   })
 })

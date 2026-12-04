@@ -1,6 +1,6 @@
 import { DEFAULT_REMINDER_RU, DEFAULT_REMINDER_UZ, DEFAULT_SETTINGS } from '../constants/mockData'
 import type { Course, CourseStatus, CourseType } from '../types/course.types'
-import type { Customer, CustomerSource, CustomerStatus } from '../types/customer.types'
+import type { Customer, CustomerSource, CustomerStageChange, CustomerStatus } from '../types/customer.types'
 import type { CsvDelimiter, Currency, DateFormat, Settings } from '../types/dashboard.types'
 import type { PaymentMethod, Transaction, TransactionCategory, TransactionStatus, TransactionType } from '../types/finance.types'
 import type { Enrollment, EnrollmentStatus, Group, GroupStatus, Weekday } from '../types/group.types'
@@ -79,6 +79,11 @@ export function isIsoDate(value: unknown): value is string {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value))
 }
 
+export function isCustomerStageChange(value: unknown): value is CustomerStageChange {
+  return isRecord(value) && isText(value.id) && oneOf(STATUSES, value.from) && oneOf(STATUSES, value.to) &&
+    value.from !== value.to && isIsoDate(value.at) && (value.userId === null || isText(value.userId)) && typeof value.userName === 'string'
+}
+
 export function isCustomer(value: unknown): value is Customer {
   return (
     isRecord(value) &&
@@ -89,6 +94,7 @@ export function isCustomer(value: unknown): value is Customer {
     oneOf(STATUSES, value.status) &&
     oneOf(SOURCES, value.source) &&
     isIsoDate(value.createdAt) &&
+    (value.stageHistory === undefined || (Array.isArray(value.stageHistory) && value.stageHistory.every(isCustomerStageChange))) &&
     isOptionalString(value.email) &&
     isOptionalString(value.note) &&
     (value.updatedAt === undefined || isIsoDate(value.updatedAt)) &&

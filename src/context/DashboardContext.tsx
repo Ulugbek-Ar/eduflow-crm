@@ -137,6 +137,16 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
   const confirm = useConfirm()
   const can = useCan()
   const actor = useAuditActor()
+  // Har bir amalda oldingi bosqichni aynan yangilanayotgan yozuvdan olamiz.
+  const recordStage = (before: Customer, after: Customer, at: string): Customer => {
+    const history = before.stageHistory
+    if (before.status === after.status) return history ? { ...after, stageHistory: history } : after
+    const change = {
+      id: createId('stage'), from: before.status, to: after.status, at,
+      userId: actor?.userId ?? null, userName: actor?.userName ?? '',
+    }
+    return { ...after, stageHistory: [...(history ?? []), change] }
+  }
   const authMode = useContext(AuthContext)?.mode
   const authUser = useContext(AuthContext)?.user
   const branchLimit = useContext(AuthContext)?.access.branchLimit ?? null
@@ -647,6 +657,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     role,
     ownTeacherId: ownTeacher?.id,
     defaultBranch,
+    recordStage,
     actorName: actor?.userName ?? '',
     can,
     allowed: (permission) => allowed(permission),
@@ -783,7 +794,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
         ...created,
         ...list.map((c) => {
           const patch = patches.get(c.id)
-          return patch ? withPaidAt(c, { ...c, ...cleanCustomer(patch), updatedAt: now }, now) : c
+          return patch ? recordStage(c, withPaidAt(c, { ...c, ...cleanCustomer(patch), updatedAt: now }, now), now) : c
         }),
       ])
       audit('import.run', tr('{0}: qo\'shildi {1}, yangilandi {2}, o\'tkazib yuborildi {3}', { 0: plan.fileName, 1: created.length, 2: previous.length, 3: plan.skipped }))
@@ -793,7 +804,10 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
       if (!allowed('customers.edit')) return
       const createdIds = new Set(receipt.createdIds)
       const previous = new Map(receipt.previous.map((c) => [c.id, c]))
-      setCustomers((list) => list.filter((c) => !createdIds.has(c.id)).map((c) => previous.get(c.id) ?? c))
+      setCustomers((list) => list.filter((c) => !createdIds.has(c.id)).map((c) => {
+        const restored = previous.get(c.id)
+        return restored ? recordStage(c, restored, new Date().toISOString()) : c
+      }))
       // Import yaratgan kurs — guruh ochilmagan bo'lsa olib tashlanadi
       const courseIds = new Set(receipt.courseIds)
       if (courseIds.size) setCourses((list) => list.filter((k) => !courseIds.has(k.id) || groups.some((g) => g.courseId === k.id)))
@@ -850,7 +864,7 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
     setCustomerSort,
     setTransactionFilters,
     setTransactionSort,
-    getCustomer,
+    getCustomer: (id) => visibleCustomers.find((c) => c.id === id),
     getTransaction: (id) => (id ? transactions.find((t) => t.id === id) : undefined),
     addCustomer: (data) => {
       if (!allowed('customers.edit')) return
@@ -862,12 +876,13 @@ export function DashboardProvider({ children, cloud }: { children: ReactNode; cl
       toast.success(tr('"{0}" mijozlar bazasiga qo\'shildi', { 0: customer.name }))
     },
     updateCustomer: (id, patch) => {
-      if (!allowed('customers.edit')) return
-      const updatedAt = new Date().toISOString()
-      setCustomers((list) => list.map((c) => (c.id === id ? withPaidAt(c, { ...c, ...cleanCustomer(patch), updatedAt }, updatedAt) : c)))
+      if (!allowed('customers.edit') || !visibleCustomers.some((c) => c.id === id)) return
       const before = getCustomer(id)
-      const name = before?.name ?? 'Mijoz'
       const keys = Object.keys(patch)
+      if (keys.length === 1 && patch.status === before?.status && patch.status) return
+      const updatedAt = new Date().toISOString()
+      setCustomers((list) => list.map((c) => (c.id === id ? recordStage(c, withPaidAt(c, { ...c, ...cleanCustomer(patch), updatedAt }, updatedAt), updatedAt) : c)))
+      const name = before?.name ?? 'Mijoz'
       if (keys.length === 1 && patch.status) {
         audit('customer.status', `${name}: ${before ? STATUS_LABELS[before.status] : '—'} → ${STATUS_LABELS[patch.status]}`, id)
         toast.success(tr('{0}: bosqich "{1}" ga o\'zgartirildi', { 0: name, 1: STATUS_LABELS[patch.status] }))

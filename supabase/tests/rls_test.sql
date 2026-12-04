@@ -37,6 +37,33 @@ insert into public.transactions (organization_id, id, type, amount, method, cate
 update public.customers set status = 'paid' where id = 'c1';
 reset role;
 
+-- Bosqich tarixi: real o'tish, xodim, offline ketma-ketlik va takroriy upsert.
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+insert into public.customers (organization_id,id,name,status,source)
+values (public.current_org_id(),'history-qa','QA','new','website');
+do $$
+declare
+  batch jsonb := '[{"id":"a","from":"new","to":"thinking","at":"2026-12-04T08:00:00Z","userName":"Client"},
+                   {"id":"b","from":"thinking","to":"new","at":"2026-12-04T08:01:00Z"}]';
+  result jsonb;
+begin
+  if (select stage_history from public.customers where id='history-qa') <> '[]'::jsonb then raise exception 'backfilled history'; end if;
+  for i in 1..2 loop
+    insert into public.customers (organization_id,id,name,status,source,stage_history)
+    values (public.current_org_id(),'history-qa','QA','new','website',batch)
+    on conflict (organization_id,id) do update set status=excluded.status, stage_history=excluded.stage_history;
+  end loop;
+  update public.customers set status='new', note='changed' where id='history-qa';
+  update public.customers set status='paid' where id='history-qa' returning stage_history into strict result;
+  if jsonb_array_length(result) <> 3 or result->0->>'userName' <> 'Malika Yusupova'
+     or result->0->>'userId' <> auth.uid()::text or (result->0->>'at')::timestamptz <> '2026-12-04T08:00:00Z'::timestamptz
+     or result->1->>'to' <> 'new' or result->2->>'from' <> 'new' or result->2->>'to' <> 'paid' then
+    raise exception 'stage history differs: %', result;
+  end if;
+end $$;
+rollback;
+
 -- 3) B administratori A ning ma'lumotini ko'rmaydi va yoza olmaydi
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 do $$ begin

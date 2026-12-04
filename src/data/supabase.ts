@@ -9,7 +9,7 @@ import type { TrashEntry, TrashKind } from '../services/trash.service'
 import type { Settings } from '../types/dashboard.types'
 import type { PublicUser, Role, UserStatus } from '../types/user.types'
 import type { ListKey } from '../services/storage.service'
-import { sanitizeSettings } from '../utils/guards'
+import { isCustomerStageChange, sanitizeSettings } from '../utils/guards'
 import { cloudConfig } from './config'
 import { diffById } from './diff'
 import type { Changes } from './diff'
@@ -24,7 +24,7 @@ import {
   rowToAttendance,
   rowToBranch,
   rowToCourse,
-  rowToCustomer,
+  rowToCustomer as customerFields,
   rowToEnrollment,
   rowToException,
   rowToExam,
@@ -37,6 +37,14 @@ import {
   transactionToRow,
 } from './mappers'
 import type { Row } from './mappers'
+
+function rowToCustomer(row: Row) {
+  const customer = customerFields(row)
+  if (Array.isArray(row.stage_history) && row.stage_history.length) {
+    customer.stageHistory = row.stage_history.filter(isCustomerStageChange)
+  }
+  return customer
+}
 
 let client: SupabaseClient | null = null
 
@@ -592,7 +600,7 @@ export class CloudSync {
     return result
   }
 
-  private async apply<T extends { id: string; updatedAt?: string }>(kind: TrashKind, changes: Changes<T>, toRow: (item: T, org: string) => Row, prev: readonly T[] = []) {
+  private async apply<T extends { id: string; updatedAt?: string }>(kind: TrashKind, changes: Changes<T>, toRow: (item: T, org: string, previous?: T) => Row, prev: readonly T[] = []) {
     const sb = getClient()
     const table = TABLES[kind]
     let conflicts: string[] = []
@@ -611,7 +619,7 @@ export class CloudSync {
       const upserts = changes.upserts.filter((item) => !conflicts.includes(item.id))
       // Katta import (5000 qatorgacha) bitta so'rovga sig'masin: 500 tadan
       for (let i = 0; i < upserts.length; i += UPSERT_CHUNK) {
-        const { error } = await sb.from(table).upsert(upserts.slice(i, i + UPSERT_CHUNK).map((item) => toRow(item, this.org)), { onConflict: 'organization_id,id' })
+        const { error } = await sb.from(table).upsert(upserts.slice(i, i + UPSERT_CHUNK).map((item) => toRow(item, this.org, before.get(item.id))), { onConflict: 'organization_id,id' })
         fail(error)
       }
       // Yozilgandan keyingi server versiyasi (trigger updated_at ni o'zgartirgan bo'lishi mumkin)
@@ -633,7 +641,15 @@ export class CloudSync {
   }
 
   customers(prev: StoredData['customers'], next: StoredData['customers']) {
-    return this.apply('customer', diffById(prev, next), customerToRow, prev)
+    return this.apply('customer', diffById(prev, next), (customer, org, previous) => {
+      const row = customerToRow(customer, org)
+      if (customer.stageHistory?.length && customer.stageHistory !== previous?.stageHistory) {
+        const known = new Set(previous?.stageHistory?.map((entry) => entry.id))
+        const changes = customer.stageHistory.filter((entry) => !known.has(entry.id))
+        if (changes.length) row.stage_history = changes
+      }
+      return row
+    }, prev)
   }
 
   transactions(prev: StoredData['transactions'], next: StoredData['transactions']) {

@@ -6,7 +6,17 @@ export type LegacyCustomerStatus = 'lead' | 'active' | 'paused' | 'left'
 
 export type CustomerSource = 'telegram' | 'instagram' | 'website' | 'referral'
 
+export interface CustomerStageChange {
+  id: string
+  from: CustomerStatus
+  to: CustomerStatus
+  at: string
+  userId: string | null
+  userName: string
+}
+
 export interface Customer {
+  stageHistory?: CustomerStageChange[]
   id: string
   name: string
   phone: string
@@ -24,7 +34,7 @@ export interface Customer {
   branchId?: string
 }
 
-export type CustomerInput = Omit<Customer, 'id' | 'createdAt' | 'updatedAt' | 'paidAt'>
+export type CustomerInput = Omit<Customer, 'id' | 'createdAt' | 'updatedAt' | 'paidAt' | 'stageHistory'>
 
 export type CustomerSortKey = 'name' | 'course' | 'status' | 'createdAt'
 

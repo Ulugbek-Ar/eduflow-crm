@@ -1,6 +1,9 @@
 // Rus tili lug'ati: kalit — o'zbekcha matn (src/ dagi tr('...') chaqiruvlari).
 // Lug'atda bo'lmagan matn o'zbekcha ko'rinadi. Yangi matn qo'shilsa — shu yerga tarjimasini qo'shing
 export const RU: Readonly<Record<string, string>> = {
+  "Sotuv bosqichlari tarixi": "История этапов продаж",
+  "Bosqich o'zgarishlari hali qayd etilmagan.": "Изменений этапа пока нет.",
+  "Xodim ko'rsatilmagan": "Сотрудник не указан",
   "Yuklanmoqda...": "Загрузка...",
   "Asosiy kontentga o'tish": "Перейти к основному содержимому",
   "Administrator": "Администратор",

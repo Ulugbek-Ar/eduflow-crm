@@ -43,6 +43,7 @@ export interface EduDeps extends EduState {
   ownTeacherId?: string
   // v12: yangi guruh filiali (filiallar bo'lsa — cheklangan xodimniki yoki Header'da tanlangani)
   defaultBranch?: string
+  recordStage: (before: Customer, after: Customer, at: string) => Customer
   actorName: string
   can: (permission: Permission) => boolean
   allowed: (permission: Permission) => boolean
@@ -172,7 +173,7 @@ export function createEduActions(d: EduDeps) {
       const converted = customer.status !== 'paid'
       if (converted) {
         const paidAt = nowIso()
-        d.setCustomers((list) => list.map((c) => (c.id === customer.id ? { ...c, status: 'paid', paidAt, updatedAt: paidAt } : c)))
+        d.setCustomers((list) => list.map((c) => (c.id === customer.id ? d.recordStage(c, { ...c, status: 'paid', paidAt, updatedAt: paidAt }, paidAt) : c)))
         d.audit('customer.status', tr('{0}: guruhga qo\'shildi → To\'lov qildi', { 0: customer.name }), customer.id)
       }
       d.audit('enrollment.create', enrollmentLabel(enrollment), enrollment.id)
@@ -181,7 +182,7 @@ export function createEduActions(d: EduDeps) {
           label: tr('Bekor qilish'),
           onClick: () => {
             d.setEnrollments((list) => list.filter((e) => e.id !== enrollment.id))
-            if (converted) d.setCustomers((list) => list.map((c) => (c.id === customer.id ? customer : c)))
+            if (converted) d.setCustomers((list) => list.map((c) => (c.id === customer.id ? d.recordStage(c, customer, nowIso()) : c)))
             d.audit('enrollment.delete', enrollmentLabel(enrollment), enrollment.id)
           },
         },

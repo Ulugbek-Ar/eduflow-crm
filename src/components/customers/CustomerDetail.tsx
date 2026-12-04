@@ -13,7 +13,7 @@ import { customerEnrollments, ENROLLMENT_STATUS_LABELS, enrollmentMonthlyFee } f
 import { Badge } from '../ui/Badge'
 import { cx } from '../../utils/cx'
 import { customerDebt, last12Months, paymentPreset, studyMonthNumber } from '../../utils/debts'
-import { formatNumber, formatPercent } from '../../utils/format'
+import { formatDateTimeWith, formatNumber, formatPercent } from '../../utils/format'
 import { CustomerCard } from '../print/CustomerCard'
 import { PrintDocument } from '../print/PrintDocument'
 import { Certificate } from '../print/Certificate'
@@ -182,6 +182,24 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
           </div>
         )}
       </dl>
+
+      {can('customers.view') && (
+        <section aria-labelledby="customer-stages-title">
+          <h3 id="customer-stages-title" className="detail-subtitle">{tr('Sotuv bosqichlari tarixi')}</h3>
+          {customer.stageHistory?.length ? (
+            <ol className="student-groups">
+              {customer.stageHistory.slice().reverse().map((entry) => (
+                <li key={entry.id}>
+                  <span>
+                    <strong>{STATUS_LABELS[entry.from]} → {STATUS_LABELS[entry.to]}</strong><br />
+                    <small className="muted"><time dateTime={entry.at}>{formatDateTimeWith(entry.at, settings.dateFormat)}</time> · {entry.userName || tr("Xodim ko'rsatilmagan")}</small>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : <p className="small-note muted">{tr("Bosqich o'zgarishlari hali qayd etilmagan.")}</p>}
+        </section>
+      )}
 
       {cloudOrgId && settings.telegramBot && (can('payments.create') || can('customers.edit')) && (
         <Suspense fallback={null}>

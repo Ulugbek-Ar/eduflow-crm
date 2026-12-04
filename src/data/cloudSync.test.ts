@@ -57,6 +57,17 @@ describe('Bulut bilan sinxronlash', () => {
     expect(calls).toEqual([])
   })
 
+  it("birgalikda sinxronlangan bosqichlardan faqat yangilarini tartib bilan yuboradi", async () => {
+    const calls: Call[] = []
+    setClient(fakeClient(calls))
+    const entry = { id: 'one', from: 'new', to: 'contacted', at: '2026-12-04T10:00:00Z', userId: 'staff', userName: 'A' } as const
+    const next = { ...entry, id: 'two', from: 'contacted', to: 'paid' } as const
+    const last = { ...entry, id: 'three', from: 'paid', to: 'contacted' } as const
+    const customer = makeCustomer({ status: 'contacted', stageHistory: [entry] })
+    await new CloudSync('org', []).customers([customer], [{ ...customer, stageHistory: [entry, next, last] }])
+    expect(calls[0]).toMatchObject({ args: { rows: [{ stage_history: [next, last] }] } })
+  })
+
   it('savatchadagi yozuv qaytsa — upsert va trash_restore', async () => {
     const calls: Call[] = []
     setClient(fakeClient(calls))
