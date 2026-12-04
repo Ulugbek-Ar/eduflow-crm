@@ -24,6 +24,8 @@ export interface PaymentTx {
   account: Record<string, string>
   // N-2: Payme test kaliti bilan (sandbox) — kassa, qarz va hisobotlarga kirmaydi
   isTest?: boolean
+  // Bajarilgan to'lovga tegishli kassa yozuvlari (bir necha guruhga bo'linishi mumkin).
+  transactionIds?: string[]
 }
 
 export interface PaymentCustomer {

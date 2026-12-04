@@ -360,8 +360,16 @@ export function computeDebts(
   ctx: DebtContext = {},
 ): DebtRow[] {
   const p = prepare(customers, courses, transactions, ctx)
+  const byCustomer = new Map<string, Transaction[]>()
+  for (const transaction of transactions) {
+    const id = transaction.customerId
+    if (!id || transaction.type !== 'income') continue
+    const own = byCustomer.get(id)
+    if (own) own.push(transaction)
+    else byCustomer.set(id, [transaction])
+  }
   return customers
-    .map((c) => rowFor(c, courses, transactions, p, now))
+    .map((c) => rowFor(c, courses, byCustomer.get(c.id) ?? [], p, now))
     .filter((row): row is DebtRow => row !== null && row.debt > 0)
     .sort((a, b) => b.debt - a.debt || a.customer.name.localeCompare(b.customer.name))
 }

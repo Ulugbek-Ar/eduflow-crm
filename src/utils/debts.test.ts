@@ -73,6 +73,22 @@ describe('qarzdorlik qoidasi', () => {
     expect(totalDebt(rows)).toBe(900_000 + 650_000 * 2)
   })
 
+  it("ommaviy hisobot har bir mijoz uchun barcha to'lovlarni qayta o'qimaydi", () => {
+    const customers = Array.from({ length: 100 }, (_, i) => customer(String(i)))
+    let reads = 0
+    const payments = customers.map((c) => ({
+      ...pay(c.id, 200_000, at(10, 3)),
+      get customerId() {
+        reads++
+        return c.id
+      },
+    }))
+    const rows = computeDebts(customers, courses, payments, NOW)
+    expect(rows).toHaveLength(customers.length)
+    expect(totalDebt(rows)).toBe(450_000 * customers.length)
+    expect(reads).toBeLessThan(customers.length * 10)
+  })
+
   it('joriy oy chegaralari va kutilayotgan to\'lovlar ro\'yxati', () => {
     const month = currentMonth(NOW)
     expect(month.start).toEqual(new Date(2026, 10, 1))
