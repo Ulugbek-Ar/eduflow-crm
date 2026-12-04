@@ -235,8 +235,17 @@ supabase functions deploy click --no-verify-jwt
 - [ ] Click kabinetida **Prepare URL** va **Complete URL** — ikkalasi ham ilova ko'rsatgan manzil
       (`https://<loyiha>.supabase.co/functions/v1/click?org=<markaz id>`). Hisob (`merchant_trans_id`) — o'quvchi telefoni.
 
-Tekshirish: qarzdor o'quvchiga eslatma oching — matnda to'lov havolasi bo'ladi; sandbox'da to'lab ko'ring, bir
-daqiqada *Moliya*da "Karta · Payme" (yoki Click) kirimi va jurnalda "Payme" nomidan yozuv paydo bo'ladi.
+Qabul sinovini alohida sinov markazida, bitta guruhga qarzi bor sinov o'quvchisi bilan o'tkazing. Eslatmadagi
+to'lov havolasini, boshlang'ich qarzni va kassa qoldig'ini tekshiring.
+
+- **Payme sandbox:** test kaliti bilan Create va Perform bajaring. CheckTransaction holati `2` bo'lishi kerak.
+  Perform takrorlanganda yangi kirim yaratilmasin. Test yozuvi `is_test` belgisi bilan saqlanadi, shuning uchun
+  *Moliya*dagi kassa qoldig'i va o'quvchi qarzi butun sinov davomida o'zgarishsiz qolishi kerak.
+  Perform'dan so'ng Cancel bajaring va CheckTransaction holati `-2` ekanini tekshiring.
+- **Click:** birinchi sinov to'lovida Prepare va muvaffaqiyatli Complete bajaring. *Moliya*da to'langan summa
+  bir marta hisoblanishi kerak. Takroriy Complete javobi `-4` bo'ladi. Ikkinchi sinov to'lovida Prepare'dan
+  so'ng Click xato bilan Complete yuborganda javob `-9` bo'lishini va shu to'lovdan kirim tushmasligini tekshiring.
+  Bu ikkinchi ssenariy hali bajarilmagan to'lovning bekor qilinishini tekshiradi.
 
 ---
 

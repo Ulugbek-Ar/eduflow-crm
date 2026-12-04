@@ -49,3 +49,19 @@
 - **MEDIUM** — Mahalliy ikkita sessiya va offline qayta yuborish tekshirildi. Supabase Realtime orqali ikkita qurilma o‘rtasida jonli hodisa tarqalishi, staging’dagi SMTP tasdiqlashi va haqiqiy iOS Safari tekshirilmagan.
 - **MEDIUM** — Test yig‘ilishida `VITE_LEGAL_COMPANY` va `VITE_LEGAL_ADDRESS` berilmagani haqida ogohlantirish chiqdi. Ommaviy taklif va maxfiylik sahifalarini sotuv oldidan haqiqiy rekvizitlar bilan tekshirish kerak. Production sozlamalari bu auditda o‘qilmadi.
 - **LOW** — Vizual taqqoslash belgilangan ekran holatlarini qamrab oladi. Barcha ichki modal, rol, til va qurilma kombinatsiyasiga to‘liq vizual yoki funksional qamrov da’vo qilinmaydi.
+
+## 2026-12-04 — tashqi qabul sinovlariga tayyorgarlik
+
+Tekshirilgan commit — `3161cbe`. Sinovlar alohida mahalliy muhitda bajarildi.
+
+| Yo'nalish | Bu safar tekshirilgan natija | Tashqi qabul uchun qolgan ish |
+| --- | --- | --- |
+| Payme va Click | Payme test kaliti bilan yaratilgan kirim qarzni kamaytirmaydi. Takroriy Perform, bajarilgan Payme to'lovini bekor qilish, Click Complete takrori hamda tayyorlangan Click to'lovining bekor qilinishi testlardan o'tdi. PostgreSQL 16 migratsiyalari va SQL sinovlari `RLS_OK` bilan tugadi. | Har ikki provayderning sinov kabineti orqali staging endpointiga so'rov yuborish. Payme test kirimini solishtirish mezoni DEPLOY.md §6 da berilgan. |
+| Telegram, Eskiz va push | Telegram, Eskiz va Web Push mantiqi hamda sozlama ekranlari tekshirildi. Filialga qarab push oluvchilarini tanlaydigan 4 ta Deno testi o'tdi. | Sinov abonenti va ikki filial kassirining qurilmalarida xabar yetib borishini tekshirish. |
+| Realtime | Mahalliy PostgreSQL bazasida oldindan yaratilgan Supabase publikatsiyasiga migratsiyalar kutilgan 11 jadvalni qo'shdi. Ilovaning hodisalarni qayta ishlash testlari o'tdi. | Staging'da ikki qurilma bilan sahifani yangilamasdan mijoz tahriri ko'rinishini tekshirish. |
+| Email | Supabase Auth (GoTrue v2.177.0), PostgreSQL 16 va Mailpit v1.24.2 bilan yangi hisob yaratildi. Mahalliy SMTP qutisiga bitta tasdiqlash xati keldi. Havola ochilgach hisob tasdiqlandi va parol bilan sessiya olindi. | Staging SMTP'dan sinovchi manziliga kelgan xat orqali CRM'ga kirish. |
+| Huquqiy sahifalar | Oferta va maxfiylik sahifalari test qiymatlari bilan tekshirildi. Lokal build kompaniya va manzil berilmagani haqida ogohlantirdi. | Egasining tasdiqlangan nomi, STIR va manzilini sotuv saytida solishtirish. |
+| Mobil | Chromium mobil loyihasidagi to'lov va chek jarayoni hamda pastki menyu testi o'tdi. Shu fayldagi desktop uchun belgilangan bitta test o'tkazib yuborildi. | Shu amallarni haqiqiy iPhone'dagi Safari'da bajarish. |
+
+Ushbu yurishda tanlangan 11 fayldagi 74 ta Vitest testi o'tdi. Tashqi hisoblar,
+haqiqiy rekvizitlar va iPhone bo'yicha tasdiq olinishi ochiq qolmoqda.
