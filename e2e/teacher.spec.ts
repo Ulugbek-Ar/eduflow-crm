@@ -5,7 +5,6 @@ test('o\'qituvchi: faqat o\'z guruhlari va davomatni belgilash', async ({ page, 
   await page.goto('/app?demo=1')
   await skipTour(page)
   await page.getByRole('region', { name: 'Demo rejim' }).getByRole('combobox').selectOption({ label: 'O\'qituvchi' })
-  await skipTour(page)
   await expect(page.getByRole('heading', { level: 1, name: 'Bugun' })).toBeVisible()
   // Menyu: Bugun, Guruhlarim, Davomat ...; mijozlar va moliya yo'q
   if (isMobile(page)) {

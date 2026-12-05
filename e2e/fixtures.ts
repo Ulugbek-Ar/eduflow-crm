@@ -30,10 +30,11 @@ export async function noHorizontalScroll(page: Page) {
   expect(overflow, 'gorizontal siljish bo\'lmasligi kerak').toBeLessThanOrEqual(0)
 }
 
-// Tanishtiruv oynasi bo'lsa — yopish
+// Birinchi kirishda tanishtiruv alohida yuklanadi.
 export async function skipTour(page: Page) {
-  const skip = page.getByRole('button', { name: "O'tkazib yuborish" })
-  if (await skip.isVisible().catch(() => false)) await skip.click()
+  const tour = page.getByRole('dialog', { name: "Bo'limlar" })
+  await tour.getByRole('button', { name: "O'tkazib yuborish" }).click()
+  await expect(tour).toBeHidden()
 }
 
 export async function registerCenter(page: Page, login = 'direktor', password = 'Toshkent2026') {

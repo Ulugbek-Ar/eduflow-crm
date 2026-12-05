@@ -65,3 +65,9 @@ Tekshirilgan commit — `3161cbe`. Sinovlar alohida mahalliy muhitda bajarildi.
 
 Ushbu yurishda tanlangan 11 fayldagi 74 ta Vitest testi o'tdi. Tashqi hisoblar,
 haqiqiy rekvizitlar va iPhone bo'yicha tasdiq olinishi ochiq qolmoqda.
+
+## 2026-12-05 — WebKit'da mobil ko'rinish
+
+Linux'dagi WebKitGTK 2.54.3 brauzerida, 447 CSS piksel kenglikda, production build va loyihadagi CSP bilan lokal markaz ro'yxatdan o'tkazildi. Tanishtiruv yopilgach, mijoz yaratildi va unga 650 000 so'mlik to'lov yozildi. Chekda “Olti yuz ellik ming so'm” va qabul qilgan xodimning ismi tekshirildi. Chek va tezkor qo'shish oynasi yopildi. Pastki menyuda Asosiy, Mijozlar va Moliya tugmalari tegishli sahifani ochdi, gorizontal siljish kuzatilmadi. Haqiqiy iPhone Safari sinovi ochiq.
+
+Birinchi kirishdagi tanishtiruv alohida yuklanadi. Playwright testi endi tegishli dialogni kutadi va uni yopgach davom etadi. Demo ichida rol almashganda tanishtiruv shu brauzer uchun allaqachon yopilgan bo'ladi. O'zgarishdan so'ng Chromium'da desktop va mobil uchun workflow, education, teacher va import to'plamlaridan 11 ta test o'tdi, 3 tasi qurilma shartiga ko'ra o'tkazib yuborildi.
