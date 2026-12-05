@@ -1,6 +1,6 @@
 # EduFlow CRM
 
-[![CI](https://github.com/Ulugbek-Ar/eduflow-crm/actions/workflows/ci.yml/badge.svg)](https://github.com/Ulugbek-Ar/eduflow-crm/actions/workflows/ci.yml) · versiya 1.2.4 · ma'lumot sxemasi v12 · [o'zgarishlar](CHANGELOG.md)
+[![CI](https://github.com/Ulugbek-Ar/eduflow-crm/actions/workflows/ci.yml/badge.svg)](https://github.com/Ulugbek-Ar/eduflow-crm/actions/workflows/ci.yml) · versiya 1.3.4 · ma'lumot sxemasi v13 · [o'zgarishlar](CHANGELOG.md)
 
 **O'quv markazlari uchun CRM.** Lidlar va mijozlar, guruhlar va dars jadvali, davomat, to'lovlar va kassa, qarzdorlar va
 to'lov eslatmalari, o'qituvchilar va maosh, Excel/CSV'dan import, hisobotlar, xodimlar va rollar, filiallar — bitta brauzer
@@ -23,6 +23,10 @@ Interfeys o'zbek (lotin) va rus tillarida, telefonda ham qulay, yorug' va qorong
 Standart parol yo'q: birinchi ochilishda **sozlash ustasi** markaz nomi va administrator hisobini yaratadi.
 
 > **Ishga tushirish (Supabase, Vercel, Pages, domen) — qadam-baqadam runbook: [DEPLOY.md](DEPLOY.md).**
+> Texnik bo'lmagan egasi uchun qisqa yo'riqnoma: [docs/ishga-tushirish-oddiy.md](docs/ishga-tushirish-oddiy.md).
+>
+> **Markaz xodimlari uchun qo'llanma:** [docs/qollanma.md](docs/qollanma.md) ([ruscha](docs/qollanma-ru.md)) · **Sotuv:** [reklama matnlari](docs/sotuv/reklama-matnlari.md),
+> [tijorat taklifi](docs/sotuv/tijorat-taklifi.md), [pilot sinov ro'yxati](docs/sotuv/sinov-royxati.md).
 >
 > Sayt nomi va logosi kodga yozilmagan — mijozga qarab muhit o'zgaruvchilari bilan beriladi:
 > [Brend (sayt nomi va logosi)](#brend-sayt-nomi-va-logosi--har-mijoz-uchun).
@@ -37,6 +41,7 @@ Standart parol yo'q: birinchi ochilishda **sozlash ustasi** markaz nomi va admin
 | ![Excel/CSV'dan import](docs/import-light.jpg) | ![Tahlil va hisobotlar — qorong'i](docs/analytics-dark.jpg) |
 | ![Kurslar va xizmatlar](docs/courses-light.jpg) | ![Xodimlar va rollar — qorong'i](docs/admin-dark.jpg) |
 | ![Mobil (390 px)](docs/mobile-light.jpg) | ![O'qituvchi telefonda davomat belgilaydi — qorong'i](docs/mobile-teacher-dark.jpg) |
+| ![Guruh kartasi: baholar](docs/grades-light.jpg) | ![Uy vazifalari — qorong'i](docs/homework-dark.jpg) |
 
 ![Landing sahifa](docs/landing.jpg)
 

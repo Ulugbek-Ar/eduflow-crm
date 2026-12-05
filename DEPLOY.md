@@ -8,7 +8,7 @@ Uchta joy bor:
 
 | Joy | Vazifasi | Manzil (namuna) |
 | --- | --- | --- |
-| **Supabase** | Baza, kirish (Auth), RLS, Edge Function'lar (`staff`; ixtiyoriy — `payme`, `click`, `integrations`, `telegram`, `cron`) | `https://<loyiha-id>.supabase.co` |
+| **Supabase** | Baza, kirish (Auth), RLS, Edge Function'lar (`staff`; ixtiyoriy — `payme`, `click`, `integrations`, `telegram`, `cron`, `parent`, `billing-payme`) | `https://<loyiha-id>.supabase.co` |
 | **Vercel** | Asosiy sayt: landing + `/app` (bulutli rejim) | `https://eduflow.uz` |
 | **GitHub Pages** | Faqat namoyish (demo), ro'yxatdan o'tish yo'q | `https://ulugbek-ar.github.io/eduflow-crm/` |
 
@@ -20,8 +20,9 @@ Uchta joy bor:
       Hozir default — eski `claude/happy-babbage-ahxbov` (8-bosqich), shuning uchun repo sahifasida eski README ko'rinadi.
       Buyruq bilan (huquq yetsa): `gh repo edit Ulugbek-Ar/eduflow-crm --default-branch main`
 - [ ] **Eski branch'lar** (hammasi `main` ga to'liq qo'shilgan — xohlasangiz o'chirishingiz mumkin, majburiy emas):
-      `claude/happy-babbage-ahxbov`, `claude/crm-funnel-courses-analytics`, `claude/eduflow-product`,
-      `claude/storage-errors-password-security-m483a6`. Tekshirish: `git branch -r --merged origin/main`.
+      `claude/happy-babbage-ahxbov`, `claude/crm-funnel-courses-analytics`, `claude/eduflow-product`.
+      (`claude/storage-errors-password-security-m483a6` — hozirgi ish branch'i, o'chirmang.)
+      Tekshirish: `git branch -r --merged origin/main`.
 - [ ] *Settings → Pages*: Source — **Deploy from a branch**, branch — `gh-pages`, papka — `/ (root)`.
 - [ ] *Settings → Actions → General → Workflow permissions*: **Read and write** (Pages workflow `gh-pages` ga yozadi).
 

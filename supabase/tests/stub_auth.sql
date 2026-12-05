@@ -13,3 +13,9 @@ $$;
 grant usage on schema auth to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated;
+
+-- Supabase standarti: postgres yaratgan har yangi funksiya/jadval anon va authenticated'ga ham beriladi.
+-- Testda ham shunday — migratsiyalar har funksiyani anon'dan aniq yopishi tekshiriladi (rls_test.sql, "anon funksiyalari")
+alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
