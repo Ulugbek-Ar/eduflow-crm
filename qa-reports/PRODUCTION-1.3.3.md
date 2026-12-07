@@ -71,3 +71,15 @@ haqiqiy rekvizitlar va iPhone bo'yicha tasdiq olinishi ochiq qolmoqda.
 Linux'dagi WebKitGTK 2.54.3 brauzerida, 447 CSS piksel kenglikda, production build va loyihadagi CSP bilan lokal markaz ro'yxatdan o'tkazildi. Tanishtiruv yopilgach, mijoz yaratildi va unga 650 000 so'mlik to'lov yozildi. Chekda “Olti yuz ellik ming so'm” va qabul qilgan xodimning ismi tekshirildi. Chek va tezkor qo'shish oynasi yopildi. Pastki menyuda Asosiy, Mijozlar va Moliya tugmalari tegishli sahifani ochdi, gorizontal siljish kuzatilmadi. Haqiqiy iPhone Safari sinovi ochiq.
 
 Birinchi kirishdagi tanishtiruv alohida yuklanadi. Playwright testi endi tegishli dialogni kutadi va uni yopgach davom etadi. Demo ichida rol almashganda tanishtiruv shu brauzer uchun allaqachon yopilgan bo'ladi. O'zgarishdan so'ng Chromium'da desktop va mobil uchun workflow, education, teacher va import to'plamlaridan 11 ta test o'tdi, 3 tasi qurilma shartiga ko'ra o'tkazib yuborildi.
+
+## 2026-12-07 — Payme test to'lovi, HTTP'dan bazagacha
+
+`c0df8c6` commitidagi Payme Edge Function'ga mahalliy klient JSON-RPC so'rovlarini yubordi. Funksiya so'rovlarni Deno, PostgREST 12.2.3 va loyiha migratsiyalari qo'llangan PostgreSQL 16 orqali bajardi. Sinov markazi, o'quvchi va test kaliti faqat ushbu yurish uchun yaratildi. Qarz har bosqichda bazadan o'qilgan qatorlar bilan CRM'ning server hisob modulida hisoblandi.
+
+| Bosqich | Payme javobidagi holat | Bazadagi sinov kirimi | Kassa qoldig'i | O'quvchi qarzi |
+| --- | --- | --- | --- | --- |
+| To'lovdan oldin | — | 0 ta | 0 so'm | 650 000 so'm |
+| 650 000 so'mlik Perform ikki marta | 2 | 1 ta, paid, is_test | 0 so'm | 650 000 so'm |
+| Cancel ikki marta | -2 | O'sha 1 ta, cancelled, is_test | 0 so'm | 650 000 so'm |
+
+CheckPerform to'lovga ruxsat berdi. Create takrorlanganda avvalgi javob qaytdi. CheckTransaction bajarish va bekor qilishdan keyingi holatlarni tasdiqladi. GetStatement bitta yakuniy tranzaksiyani qaytardi. Bu yurish mahalliy klient bilan bajarildi. Payme kabinetidan staging endpointiga yuboriladigan tashqi qabul sinovi ochiq.
