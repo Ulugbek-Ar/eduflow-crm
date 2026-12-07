@@ -83,3 +83,31 @@ Birinchi kirishdagi tanishtiruv alohida yuklanadi. Playwright testi endi tegishl
 | Cancel ikki marta | -2 | O'sha 1 ta, cancelled, is_test | 0 so'm | 650 000 so'm |
 
 CheckPerform to'lovga ruxsat berdi. Create takrorlanganda avvalgi javob qaytdi. CheckTransaction bajarish va bekor qilishdan keyingi holatlarni tasdiqladi. GetStatement bitta yakuniy tranzaksiyani qaytardi. Bu yurish mahalliy klient bilan bajarildi. Payme kabinetidan staging endpointiga yuboriladigan tashqi qabul sinovi ochiq.
+
+## 2026-12-07 — Click to'lovi va filial kassirlariga push
+
+`ba31833` commitidagi Click Edge Function mahalliy Deno, PostgREST va PostgreSQL 16 bilan tekshirildi. Sinov klienti har bir HTTP so'rovini vaqtinchalik Click kaliti bilan imzoladi. O'quvchining boshlang'ich qarzi 650 000 so'm edi. Har bosqichda kassa yozuvlari bazadan olindi va o'quvchining qarzi CRM hisoblash moduli orqali tekshirildi.
+
+| Amal | Click javobidagi `error` | Kassadagi kirim | Qolgan qarz |
+| --- | --- | --- | --- |
+| To'lovdan oldin | — | 0 ta | 650 000 so'm |
+| Birinchi to'lovni tayyorlash va tasdiqlash | 0, 0 | 1 ta, 650 000 so'm | 0 so'm |
+| Birinchi to'lov tasdig'ini qayta yuborish | -4 | 1 ta, 650 000 so'm | 0 so'm |
+| Ikkinchi to'lovni tayyorlash va tasdiqlashdan oldin bekor qilish | 0, -9 | 1 ta, 650 000 so'm | 0 so'm |
+
+Ikki filial kassirlari uchun alohida Web Push obunalari yaratildi. Mahalliy HTTPS qabul qiluvchi to'lov filialiga yuborilgan bitta xabarni o'sha kassirning kaliti bilan ochdi. Unda sinov o'quvchisi, 650 000 so'm va Moliya sahifasiga havola bor edi. Boshqa filial, takroriy tasdiq va bekor qilingan to'lov uchun xabar kelmadi.
+
+Mahalliy SMTP orqali ro'yxatdan o'tish, tasdiqlash xatini olish, havolani ochish va parol bilan kirish qayta tekshirildi. SMS, Telegram, Web Push, huquqiy sahifalar va ma'lumotlarni yangilash bo'yicha tanlangan 7 fayldagi 33 ta avtomatik test o'tdi.
+
+### Ikki brauzer sessiyasida Supabase Realtime
+
+Ikki alohida Chromium sessiyasi mahalliy GoTrue orqali turli xodimlar sifatida CRM'ga kirdi. Sinovda Supabase PostgreSQL 17.6, Realtime v2.177.1, PostgREST va loyiha migratsiyalari ishlatildi. Administrator sessiyasidagi CRM klienti mijoz ismini o'zgartirdi. Menejerning ochiq mijozlar ro'yxatida yangi ism 415 millisekundda ko'rindi. Brauzer yozuvida aynan shu o'zgarish WebSocket orqali kelgani va sahifa qayta yuklanmagani tasdiqlandi.
+
+Yangi sinov markazida administrator mijozlar ro'yxatidagi tahrirlash tugmasini bosdi, ismni o'zgartirdi va “Saqlash”ni bosdi. Menejerning ikkinchi sessiyasi yangi ismni WebSocket orqali oldi va ochiq ro'yxatda 479 millisekundda ko'rsatdi. Har ikkala o'lchov alohida mahalliy sinov natijasidir.
+
+### Tashqi qabul uchun qolgan ishlar
+
+- Payme va Click kabinetlaridan staging'dagi to'lov manzillariga sinov so'rovlarini yuborish uchun staging markazi va ulangan test hisoblari kerak.
+- Staging orqali email, Eskiz SMS, Telegram va push yetkazilishini tekshirish uchun sozlangan xizmatlar va xabar olishga rozilik bergan sinovchilar kerak.
+- Ikki jismoniy qurilmada jonli yangilanish, iPhone Safari'da to'lov, chek va mobil menyu, shuningdek filial kassirining qurilmasida push ko'rinishi tekshirilishi kerak.
+- Oferta va maxfiylik sahifalariga kiritish uchun tashkilot egasi tasdiqlagan yuridik nom, STIR va manzil kerak.
