@@ -49,7 +49,8 @@ export interface PaymentStore {
   create: (input: { providerId: string; customerId: string | null; amount: number; createTime: number; account: Record<string, string>; isTest?: boolean }) => Promise<PaymentTx>
   // Kirim bitta yoziladi. Click avvalroq tasdiqlangan bo'lsa, alreadyPerformed orqali -4 qaytaradi.
   perform: (providerId: string, now: number) => Promise<PaymentTx & { alreadyPerformed?: boolean }>
-  cancel: (providerId: string, reason: number | null, now: number) => Promise<PaymentTx>
+  // Muddati tugashi faqat kutilayotgan to'lovga taalluqli. Payme qaytarish so'rovi bajarilganiga ham qo'llanadi.
+  cancel: (providerId: string, reason: number | null, now: number, scope?: 'pending') => Promise<PaymentTx>
   statement: (from: number, to: number) => Promise<PaymentTx[]>
 }
 

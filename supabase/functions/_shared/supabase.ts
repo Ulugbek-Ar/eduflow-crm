@@ -145,9 +145,9 @@ export function paymentStore(sb: SupabaseClient, org: string, provider: PaymentP
       }
       return { ...result.tx, alreadyPerformed: !result.changed && result.tx.state === 2 }
     },
-    cancel: async (providerId, reason, now) => {
+    cancel: async (providerId, reason, now, scope) => {
       if (provider === 'click') return (await complete(providerId, now, { p_decline: true })).tx
-      return first('pay_tx_cancel', { ...key(providerId), p_time: now, p_reason: reason, p_label: label })
+      return first(scope === 'pending' ? 'pay_tx_cancel_pending' : 'pay_tx_cancel', { ...key(providerId), p_time: now, p_reason: reason, p_label: label })
     },
     statement: (from, to) => rows('pay_tx_statement', { p_org: org, p_provider: provider, p_from: from, p_to: to }),
   }

@@ -346,6 +346,8 @@ begin
   if v.state <> 2 or v.transaction_id is null or v.perform_time <> 1700000001000 then raise exception 'FAIL: bajarilmadi'; end if;
   if not exists (select 1 from public.pay_tx_complete(v_org, 'payme', 'pm-1', 1700000001000, 'Payme')
       where not changed and payment->>'state' = '2') then raise exception 'FAIL: takroriy tasdiq'; end if;
+  if not exists (select 1 from public.pay_tx_cancel_pending(v_org, 'payme', 'pm-1', 1700043200001, 4::smallint, 'Payme')
+      where state = 2 and cancel_time is null) then raise exception 'FAIL: muddat tasdiqlangan kirimni bekor qildi'; end if;
   select count(*) into n from public.transactions
   where organization_id = v_org and provider = 'payme' and provider_ref = 'pm-1' and amount = 650000 and status = 'paid' and method = 'card'
     and enrollment_id = 'e1' and customer_name = 'Aziza Karimova' and updated_at is not null;
@@ -376,6 +378,10 @@ do $$ begin
   begin
     perform 1 from public.integration_secrets;
     raise exception 'FAIL: administrator maxfiy kalitni o''qidi';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.pay_tx_cancel_pending(public.current_org_id(), 'payme', 'pm-1', 1, 4::smallint, 'Payme');
+    raise exception 'FAIL: administrator Payme muddatini bekor qildi';
   exception when insufficient_privilege then null; end;
   begin
     perform public.pay_tx_complete(public.current_org_id(), 'click', '9001', 1, 'X');
@@ -995,6 +1001,10 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select id as order_id, amount as order_amount from public.create_billing_order('standard', 2) \gset
 do $$ begin
   begin
+    perform public.billing_tx_cancel_pending('x', 4, 1);
+    raise exception 'FAIL: xodim billing_tx_cancel_pending ni chaqirdi';
+  exception when insufficient_privilege then null; end;
+  begin
     perform public.billing_tx_perform('x', 1);
     raise exception 'FAIL: xodim billing_tx_perform ni chaqirdi';
   exception when insufficient_privilege then null; end;
@@ -1023,7 +1033,12 @@ begin
     raise exception 'FAIL: muddat 2 oyga (bir marta) uzaymadi';
   end if;
   if (select plan::text from public.organizations where id = v_org) <> 'standard' then raise exception 'FAIL: tarif o''rnatilmadi'; end if;
-  perform public.billing_tx_cancel('payme-1', 5, 3000);
+  if not exists (select 1 from public.billing_tx_cancel_pending('payme-1', 4, 43201001) where state = 2 and cancel_time is null)
+      or (select paid_until from public.organizations where id = v_org) is distinct from v_after
+      or (select status from public.billing_requests where id = current_setting('qa.order')::bigint) <> 'confirmed' then
+    raise exception 'FAIL: muddat tasdiqlangan obunani bekor qildi';
+  end if;
+  perform public.billing_tx_cancel('payme-1', 5, 43202000);
   if (select paid_until from public.organizations where id = v_org) > v_after - interval '58 days' then raise exception 'FAIL: qaytarilganda muddat qisqarmadi'; end if;
   if (select state from public.billing_payme_tx where provider_id = 'payme-1') <> -2 then raise exception 'FAIL: holat -2 emas'; end if;
 end $$;

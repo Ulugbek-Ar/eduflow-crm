@@ -169,19 +169,18 @@ export async function handlePayme(body: unknown, ctx: PaymeContext): Promise<Pay
 
       case 'CreateTransaction': {
         if (typeof params.id !== 'string' || !params.id || !isInteger(params.time)) return fail(id, 'request')
-        const existing = await ctx.store.get(params.id)
-        if (existing) {
-          if (existing.state !== 1) return fail(id, 'cannotPerform')
-          if (ctx.now - existing.createTime > PAYME_TIMEOUT_MS) {
-            await ctx.store.cancel(existing.providerId, 4, ctx.now)
-            return fail(id, 'cannotPerform')
-          }
-          return ok(id, { create_time: existing.createTime, transaction: existing.id, state: existing.state })
+        let tx = await ctx.store.get(params.id)
+        if (!tx) {
+          const checked = await checkAccount(id, params, ctx)
+          if (!checked.ok) return checked.error
+          if (ctx.now - params.time > PAYME_TIMEOUT_MS) return fail(id, 'cannotPerform')
+          tx = await ctx.store.create({ providerId: params.id, customerId: checked.customer?.id ?? null, amount: checked.amount, createTime: params.time, account: checked.account, isTest: paymeKeyKind(ctx.authorization, config) === 'test' })
         }
-        const checked = await checkAccount(id, params, ctx)
-        if (!checked.ok) return checked.error
-        if (ctx.now - params.time > PAYME_TIMEOUT_MS) return fail(id, 'cannotPerform')
-        const tx = await ctx.store.create({ providerId: params.id, customerId: checked.customer?.id ?? null, amount: checked.amount, createTime: params.time, account: checked.account, isTest: paymeKeyKind(ctx.authorization, config) === 'test' })
+        if (tx.state !== 1) return fail(id, 'cannotPerform')
+        if (ctx.now - tx.createTime > PAYME_TIMEOUT_MS) {
+          await ctx.store.cancel(tx.providerId, 4, ctx.now, 'pending')
+          return fail(id, 'cannotPerform')
+        }
         return ok(id, { create_time: tx.createTime, transaction: tx.id, state: tx.state })
       }
 
@@ -191,11 +190,9 @@ export async function handlePayme(body: unknown, ctx: PaymeContext): Promise<Pay
         if (!tx) return fail(id, 'notFound')
         if (tx.state === 2) return ok(id, { transaction: tx.id, perform_time: tx.performTime ?? 0, state: 2 })
         if (tx.state !== 1) return fail(id, 'cannotPerform')
-        if (ctx.now - tx.createTime > PAYME_TIMEOUT_MS) {
-          await ctx.store.cancel(tx.providerId, 4, ctx.now)
-          return fail(id, 'cannotPerform')
-        }
-        const done = await ctx.store.perform(tx.providerId, ctx.now)
+        const done = ctx.now - tx.createTime > PAYME_TIMEOUT_MS
+          ? await ctx.store.cancel(tx.providerId, 4, ctx.now, 'pending')
+          : await ctx.store.perform(tx.providerId, ctx.now)
         if (done.state !== 2) return fail(id, 'cannotPerform')
         return ok(id, { transaction: done.id, perform_time: done.performTime ?? ctx.now, state: done.state })
       }

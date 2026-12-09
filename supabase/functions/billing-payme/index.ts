@@ -71,7 +71,7 @@ function billingStore(sb: SupabaseClient): PaymentStore & { order: (id: string) 
         p_is_test: input.isTest ?? false,
       }),
     perform: (providerId, now) => rpc('billing_tx_perform', { p_provider_id: providerId, p_time: now }),
-    cancel: (providerId, reason, now) => rpc('billing_tx_cancel', { p_provider_id: providerId, p_reason: reason, p_time: now }),
+    cancel: (providerId, reason, now, scope) => rpc(scope === 'pending' ? 'billing_tx_cancel_pending' : 'billing_tx_cancel', { p_provider_id: providerId, p_reason: reason, p_time: now }),
     statement: async (from, to) => {
       const { data, error } = await sb.from('billing_payme_tx').select('*').gte('create_time', from).lte('create_time', to).order('create_time')
       if (error) throw new Error(error.message)

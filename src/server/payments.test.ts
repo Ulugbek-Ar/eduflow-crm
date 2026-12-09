@@ -34,9 +34,10 @@ function memoryStore(customers: Record<string, PaymentCustomer | 'ambiguous'>) {
       }
       return { ...tx, alreadyPerformed: tx.state === 2 }
     },
-    cancel: async (id, reason, now) => {
+    cancel: async (id, reason, now, scope) => {
       const tx = txs.get(id)
       if (!tx) throw new Error('yo\'q')
+      if (scope === 'pending' && tx.state !== 1) return tx
       if (tx.state === 2) {
         const income = incomes.find((i) => i.providerId === id)
         if (income) income.status = 'cancelled'
@@ -92,6 +93,27 @@ describe('Payme Merchant API', () => {
     const r = await call('CheckPerformTransaction', { amount: 65_000_000, account: { phone: '901234567' } }, { store, authorization: auth('xato') })
     expect(r).toMatchObject({ id: 7, error: { code: -32504 } })
     expect(await handlePayme('buzuq', { authorization: null, config, store, now: T0 })).toMatchObject({ error: { code: -32700 } })
+  })
+
+  it.each(['CreateTransaction', 'PerformTransaction'])('%s: kechikkan so‘rov avval bajarilgan to‘lovni qaytarmaydi', async (method) => {
+    const { store, incomes } = memoryStore(CUSTOMERS)
+    const create = { id: 'deadline', time: T0, amount: 65_000_000, account: { phone: '901234567' } }
+    await call('CreateTransaction', create, { store })
+    const deadline = T0 + PAYME_TIMEOUT_MS
+    // Ikki so'rov ham to'lovni kutilmoqda deb o'qidi. Muddatdagi tasdiq bazaga birinchi yetdi.
+    const overlapping = {
+      ...store,
+      get: async (id: string) => {
+        const pending = await store.get(id)
+        await call('PerformTransaction', { id }, { store, now: deadline })
+        return pending
+      },
+    }
+    const response = await call(method, create, { store: overlapping, now: deadline + 1 })
+    expect(await store.get(create.id)).toMatchObject({ state: 2, performTime: deadline, cancelTime: null, reason: null })
+    expect(incomes).toEqual([{ providerId: create.id, customerId: 'c1', som: 650_000, status: 'paid' }])
+    if (method === 'PerformTransaction') expect(result(response)).toEqual({ transaction: 'pt1', perform_time: deadline, state: 2 })
+    else expect(errorCode(response)).toBe(-31008)
   })
 
   it('obuna buyurtmasi: summa buyurtmadagiga aynan teng bo\'lishi shart (-31001), to\'g\'ri summa — qabul', async () => {

@@ -123,3 +123,17 @@ Yangi sinov markazida administrator mijozlar ro'yxatidagi tahrirlash tugmasini b
 | Payme, ikkita PerformTransaction | Bir xil muvaffaqiyat javobi qaytdi. Oddiy sinov to'lovida kassada bitta kirim, filial kassiriga bitta push bo'ldi. CancelTransaction'dan keyin kassa 0 so'mga, qarz 650 000 so'mga qaytdi. Payme test kaliti bilan alohida yurishda kassa va qarz o'zgarmadi. |
 
 Joylashtirish tartibi — avval `20261209000000_payment_completion.sql` migratsiyasi, keyin `payme` va `click` Edge Function'lari. Sinovlar vaqtinchalik markaz, mahalliy PostgreSQL 16 va push qabul qiluvchi bilan bajarildi.
+
+### Payme to'lovi muddati tugayotganda kelgan ikki so'rov
+
+Avvalgi versiyada muddat ichida tasdiqlangan to'lovni kechikkan so'rov qaytarib yuborishi mumkin edi. Regressiya testida bu xato takroriy CreateTransaction va PerformTransaction uchun kuzatildi. Tuzatish to'lov qatorini qulflab, muddat tugaganda faqat kutayotgan tranzaksiyani bekor qiladi.
+
+Mahalliy Payme va billing-payme HTTP endpointlarining har birida uch holat tekshirildi. So'rovlar 12 soatlik chegaraning ikki tomonida yuborildi. Sinov proksisi bazaga yozish tartibini boshqardi.
+
+| Qaysi so'rov birinchi yozdi | O'quvchi to'lovi | Markaz obunasi |
+| --- | --- | --- |
+| Tasdiq, keyin kechikkan PerformTransaction | Har ikki javobda o'sha tasdiqlangan to'lov qaytdi. Kassa 650 000 so'm, qarz 0 so'm. | Buyurtma tasdiqlangan holda qoldi va ikki oylik muddat saqlandi. |
+| Muddati o'tgan so'rov, keyin tasdiq | Ikkala so'rov -31008 qaytardi. Kirim yozilmadi, qarz 650 000 so'm. | Tranzaksiya -1 holatda, sabab 4. Buyurtma rad etildi. |
+| Tasdiq, keyin kechikkan CreateTransaction | Takroriy yaratish -31008 qaytardi. Tasdiqlangan kirim saqlandi. | Buyurtma tasdiqlangan holda qoldi va ikki oylik muddat saqlandi. |
+
+Tasdiqdan keyingi alohida CancelTransaction so'rovi 4-sabab bilan ham qaytarishni bajardi. Kassa va o'quvchi qarzi oldingi qiymatlarga qaytdi, obuna muddatidan ikki oy ayirildi. Joylashtirishda avval `20261209000001_pending_payment_cancellation.sql` migratsiyasi, so'ng `payme` va `billing-payme` Edge Function'lari qo'llanadi.
