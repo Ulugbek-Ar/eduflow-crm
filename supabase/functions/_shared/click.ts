@@ -90,12 +90,14 @@ export async function handleClick(p: Record<string, string>, ctx: ClickContext):
     if (tx.state < 0) return reply(-9)
     // Click to'lovni amalga oshira olmadi (error < 0) — tayyorlangan tranzaksiya bekor qilinadi
     if (Number(p.error ?? '0') < 0) {
-      await ctx.store.cancel(tx.providerId, null, ctx.now)
+      const cancelled = await ctx.store.cancel(tx.providerId, null, ctx.now)
+      if (cancelled.state === 2) return reply(-4, { merchant_confirm_id: cancelled.num })
       return reply(-9)
     }
     if (amount !== tx.amount) return reply(-2)
     const done = await ctx.store.perform(tx.providerId, ctx.now)
-    return reply(0, { merchant_confirm_id: done.num })
+    if (done.state < 0) return reply(-9)
+    return reply(done.alreadyPerformed ? -4 : 0, { merchant_confirm_id: done.num })
   } catch {
     return reply(-7)
   }

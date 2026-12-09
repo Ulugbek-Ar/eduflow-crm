@@ -28,9 +28,11 @@ function memoryStore(customers: Record<string, PaymentCustomer | 'ambiguous'>) {
       if (!tx) throw new Error('yo\'q')
       if (tx.state === 1) {
         incomes.push({ providerId: id, customerId: tx.customerId, som: Math.round(tx.amount / 100), status: 'paid' })
-        txs.set(id, { ...tx, state: 2, performTime: now })
+        const paid: PaymentTx = { ...tx, state: 2, performTime: now }
+        txs.set(id, paid)
+        return paid
       }
-      return txs.get(id) as PaymentTx
+      return { ...tx, alreadyPerformed: tx.state === 2 }
     },
     cancel: async (id, reason, now) => {
       const tx = txs.get(id)
@@ -191,6 +193,16 @@ describe('Click SHOP API', () => {
     const p: Record<string, string> = { click_trans_id: '9001', service_id: '12345', click_paydoc_id: '55', merchant_trans_id: '901234567', amount: '650000.00', action: '0', error: '0', error_note: 'Success', sign_time: '2026-11-08 10:00:00', ...patch }
     return { ...p, sign_string: patch.sign_string ?? clickSign(p, 'click-maxfiy') }
   }
+
+  it('parallel Complete so‘rovlaridan biri -4 qaytaradi', async () => {
+    const { store, incomes } = memoryStore(CUSTOMERS)
+    const ctx = { config, store, now }
+    await handleClick(request({}), ctx)
+    const complete = request({ action: '1', merchant_prepare_id: '1' })
+    const replies = await Promise.all([handleClick(complete, ctx), handleClick(complete, ctx)])
+    expect(replies.map(reply => reply.error).sort()).toEqual([-4, 0])
+    expect(incomes).toHaveLength(1)
+  })
 
   it('Prepare → Complete: bitta kirim; takror Complete — -4; imzo, summa va foydalanuvchi xatolari', async () => {
     const { store, incomes } = memoryStore(CUSTOMERS)

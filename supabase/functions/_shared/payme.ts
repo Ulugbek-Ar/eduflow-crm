@@ -196,6 +196,7 @@ export async function handlePayme(body: unknown, ctx: PaymeContext): Promise<Pay
           return fail(id, 'cannotPerform')
         }
         const done = await ctx.store.perform(tx.providerId, ctx.now)
+        if (done.state !== 2) return fail(id, 'cannotPerform')
         return ok(id, { transaction: done.id, perform_time: done.performTime ?? ctx.now, state: done.state })
       }
 

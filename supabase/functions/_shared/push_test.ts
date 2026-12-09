@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0'
+import { paymentStore } from './supabase.ts'
 import { notifyOrg } from './push.ts'
 
 // PostgREST javoblari sun'iy. Tashqi push xizmatiga xabar yuborilmaydi.
@@ -29,3 +30,27 @@ for (const [branches, allowed] of [
     if (recipients !== 'in.(' + allowed.join(',') + ')') throw new Error('Oluvchilar: ' + recipients)
   })
 }
+
+Deno.test('parallel tasdiqlarda faqat bitta push yuborish boshlanadi', async () => {
+  const pending = { id: 'p1', provider: 'click', provider_id: '1', state: 1, customer_id: null, amount: 100000 }
+  let completions = 0
+  let notifications = 0
+  const sb = createClient('http://localhost', 'test-only', { global: { fetch: async (input) => {
+    const path = new URL(String(input)).pathname
+    if (path.endsWith('/pay_tx_get')) return Response.json([pending])
+    if (path.endsWith('/pay_tx_complete')) {
+      completions++
+      return Response.json({ payment: { ...pending, state: 2 }, changed: completions === 1 })
+    }
+    if (path.endsWith('/profiles')) {
+      notifications++
+      return Response.json([])
+    }
+    throw new Error(path)
+  } } })
+  const store = paymentStore(sb, 'org', 'click', 'Click')
+  const results = await Promise.all([store.perform('1', 10), store.perform('1', 10)])
+  if (notifications !== 1 || results.filter(tx => tx.alreadyPerformed).length !== 1) {
+    throw new Error('Ikki tasdiq uchun bitta push va bitta takroriy javob kutilgan')
+  }
+})

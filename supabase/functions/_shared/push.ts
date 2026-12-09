@@ -1,6 +1,6 @@
 // Faqat Edge Function'lar (Deno): markaz xodimlariga push-bildirishnoma (Web Push). Kalitlar — Supabase secrets:
 // VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:…). Berilmagan bo'lsa — jim o'tkaziladi (xabar ixtiyoriy).
-import type { PaymentStore } from './payments.ts'
+import type { PaymentTx } from './payments.ts'
 import type { SupabaseClient } from './supabase.ts'
 import { sendWebPush } from './webpush.ts'
 
@@ -56,22 +56,12 @@ export async function notifyOrg(
 const PAYMENT_ROLES = ['admin', 'manager', 'cashier']
 
 // Onlayn to'lov bajarilganda (birinchi marta, sinov emas) — kassani ko'radigan xodimlarga xabar
-export function withPaymentPush(sb: SupabaseClient, org: string, label: string, store: PaymentStore): PaymentStore {
-  return {
-    ...store,
-    perform: async (providerId, now) => {
-      const before = await store.get(providerId)
-      const tx = await store.perform(providerId, now)
-      if (before?.state === 1 && tx.state === 2 && !tx.isTest) {
-        const som = Math.round(tx.amount / 100).toLocaleString('ru-RU').replace(/,/g, ' ')
-        let name = ''
-        if (tx.customerId) {
-          const { data } = await sb.from('customers').select('name').eq('organization_id', org).eq('id', tx.customerId).maybeSingle()
-          name = String((data as Row | null)?.name ?? '')
-        }
-        await notifyOrg(sb, org, { title: `To'lov qabul qilindi (${label})`, body: `${name ? `${name} — ` : ''}${som} so'm`, url: '/app#finance' }, PAYMENT_ROLES, tx.transactionIds ?? []).catch(() => 0)
-      }
-      return tx
-    },
+export async function notifyPayment(sb: SupabaseClient, org: string, label: string, tx: PaymentTx): Promise<number> {
+  const som = Math.round(tx.amount / 100).toLocaleString('ru-RU').replace(/,/g, ' ')
+  let name = ''
+  if (tx.customerId) {
+    const { data } = await sb.from('customers').select('name').eq('organization_id', org).eq('id', tx.customerId).maybeSingle()
+    name = String((data as Row | null)?.name ?? '')
   }
+  return notifyOrg(sb, org, { title: `To'lov qabul qilindi (${label})`, body: `${name ? `${name} — ` : ''}${som} so'm`, url: '/app#finance' }, PAYMENT_ROLES, tx.transactionIds ?? [])
 }

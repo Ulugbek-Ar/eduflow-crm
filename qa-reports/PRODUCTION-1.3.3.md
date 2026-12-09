@@ -111,3 +111,15 @@ Yangi sinov markazida administrator mijozlar ro'yxatidagi tahrirlash tugmasini b
 - Staging orqali email, Eskiz SMS, Telegram va push yetkazilishini tekshirish uchun sozlangan xizmatlar va xabar olishga rozilik bergan sinovchilar kerak.
 - Ikki jismoniy qurilmada jonli yangilanish, iPhone Safari'da to'lov, chek va mobil menyu, shuningdek filial kassirining qurilmasida push ko'rinishi tekshirilishi kerak.
 - Oferta va maxfiylik sahifalariga kiritish uchun tashkilot egasi tasdiqlagan yuridik nom, STIR va manzil kerak.
+
+## 2026-12-09 — bir vaqtda kelgan to'lov tasdiqlari
+
+`6558d92` versiyasida ikkita Click Complete so'rovi bazaga bir paytda yetkazildi. 650 000 so'mlik bitta kirim yozildi, lekin ikkala so'rov ham muvaffaqiyat qaytardi va bir filial kassiriga ikkita push keldi. Tuzatishdan keyin PostgreSQL to'lov qatorini qulflaydi va qaysi so'rov uning holatini o'zgartirganini qaytaradi. Faqat shu tasdiq uchun push yuboriladi.
+
+| Mahalliy HTTP sinovi | Provayder javobi va bazadagi natija |
+| --- | --- |
+| Click, ikkita musbat Complete | Bitta muvaffaqiyat va bitta “avval to'langan” (-4). Kassada 650 000 so'mlik bitta kirim, qarz 0 so'm. To'lov filialiga bitta shifrlangan push yetdi. Ikkinchi filialga xabar kelmadi. |
+| Click, musbat va manfiy Complete | Tasdiq oldin bajarilganda kirim saqlandi va kechikkan bekor qilish -4 qaytardi. Bekor qilish oldin bajarilganda ikkala so'rov -9 qaytardi, kirim ham, push ham yaratilmadi. |
+| Payme, ikkita PerformTransaction | Bir xil muvaffaqiyat javobi qaytdi. Oddiy sinov to'lovida kassada bitta kirim, filial kassiriga bitta push bo'ldi. CancelTransaction'dan keyin kassa 0 so'mga, qarz 650 000 so'mga qaytdi. Payme test kaliti bilan alohida yurishda kassa va qarz o'zgarmadi. |
+
+Joylashtirish tartibi — avval `20261209000000_payment_completion.sql` migratsiyasi, keyin `payme` va `click` Edge Function'lari. Sinovlar vaqtinchalik markaz, mahalliy PostgreSQL 16 va push qabul qiluvchi bilan bajarildi.

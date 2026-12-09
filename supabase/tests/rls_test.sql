@@ -340,9 +340,12 @@ begin
   perform public.pay_tx_create(v_org, 'payme', 'pm-1', 'c1', 65000000, 1700000000000, '{"phone":"901234567"}');
   if (select count(*) from public.payment_transactions where organization_id = v_org) <> 1 then raise exception 'FAIL: takror yaratildi'; end if;
   -- Bajarish: bitta kirim (so'mda), yagona faol o'qishga bog'langan; takror — ikkinchi kirim yo'q
-  select * into v from public.pay_tx_perform(v_org, 'payme', 'pm-1', 1700000001000, 'Payme');
+  if not exists (select 1 from public.pay_tx_complete(v_org, 'payme', 'pm-1', 1700000001000, 'Payme')
+      where changed and payment->>'state' = '2') then raise exception 'FAIL: yangi to''lov belgilanmadi'; end if;
+  select * into v from public.pay_tx_get(v_org, 'payme', 'pm-1');
   if v.state <> 2 or v.transaction_id is null or v.perform_time <> 1700000001000 then raise exception 'FAIL: bajarilmadi'; end if;
-  perform public.pay_tx_perform(v_org, 'payme', 'pm-1', 1700000002000, 'Payme');
+  if not exists (select 1 from public.pay_tx_complete(v_org, 'payme', 'pm-1', 1700000001000, 'Payme')
+      where not changed and payment->>'state' = '2') then raise exception 'FAIL: takroriy tasdiq'; end if;
   select count(*) into n from public.transactions
   where organization_id = v_org and provider = 'payme' and provider_ref = 'pm-1' and amount = 650000 and status = 'paid' and method = 'card'
     and enrollment_id = 'e1' and customer_name = 'Aziza Karimova' and updated_at is not null;
@@ -356,7 +359,11 @@ begin
   if (select status from public.transactions where organization_id = v_org and provider_ref = 'pm-1') <> 'cancelled' then raise exception 'FAIL: kirim bekor bo''lmadi'; end if;
   -- Click: tayyorlangan, so'ng bekor — kirim yozilmaydi; topilmagan id — bo'sh
   perform public.pay_tx_create(v_org, 'click', '9001', 'c1', 10000000, 1700000004000, '{}');
-  select * into v from public.pay_tx_cancel(v_org, 'click', '9001', 1700000005000, null, 'Click');
+  if not exists (select 1 from public.pay_tx_complete(v_org, 'click', '9001', 1700000005000, 'Click', p_decline => true)
+      where changed and payment->>'state' = '-1') then raise exception 'FAIL: Click bekor qilinmadi'; end if;
+  select * into v from public.pay_tx_get(v_org, 'click', '9001');
+  if not exists (select 1 from public.pay_tx_complete(v_org, 'click', '9001', 1700000005000, 'Click')
+      where not changed and payment->>'state' = '-1') then raise exception 'FAIL: bekor to''lov tasdiqlandi'; end if;
   if v.state <> -1 or exists (select 1 from public.transactions where provider = 'click') then raise exception 'FAIL: Click bekor qilinmadi'; end if;
   if exists (select 1 from public.pay_tx_perform(v_org, 'click', 'yoq', 1, 'Click')) then raise exception 'FAIL: yo''q tranzaksiya bajarildi'; end if;
   if (select count(*) from public.pay_tx_statement(v_org, 'payme', 1700000000000, 1700000009000)) <> 1 then raise exception 'FAIL: statement'; end if;
@@ -369,6 +376,10 @@ do $$ begin
   begin
     perform 1 from public.integration_secrets;
     raise exception 'FAIL: administrator maxfiy kalitni o''qidi';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.pay_tx_complete(public.current_org_id(), 'click', '9001', 1, 'X');
+    raise exception 'FAIL: administrator Click tasdig''ini yubordi';
   exception when insufficient_privilege then null; end;
   begin
     perform public.pay_tx_perform(public.current_org_id(), 'payme', 'pm-1', 1, 'X');
@@ -721,6 +732,8 @@ begin
   -- Bog'lanmagan: customer_id null — "Boshqa kirim", jurnalda payment.unassigned
   perform public.pay_tx_create(v_org, 'click', 'amb', null, 65000000, 5);
   select * into v from public.pay_tx_perform(v_org, 'click', 'amb', 6, 'Click');
+  if not exists (select 1 from public.pay_tx_complete(v_org, 'click', 'amb', 7, 'Click', p_decline => true)
+      where not changed and payment->>'state' = '2') then raise exception 'FAIL: tasdiqlangan Click bekor qilindi'; end if;
   if (select customer_id is not null or category <> 'other_income' from public.transactions where id = v.transaction_id) then raise exception 'FAIL: bog''lanmagan to''lov'; end if;
   if not exists (select 1 from public.audit_log where organization_id = v_org and action = 'payment.unassigned') then raise exception 'FAIL: bog''lanmagan to''lov jurnalga yozilmadi'; end if;
   -- Bekor qilish: bo'lingan to'lovning barcha kirimlari

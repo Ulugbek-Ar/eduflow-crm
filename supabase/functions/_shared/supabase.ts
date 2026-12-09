@@ -2,6 +2,7 @@
 // Vitest bu faylni import qilmaydi (npm: spetsifikatori Deno'ga xos)
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.118.0'
+import { notifyPayment } from './push.ts'
 import { allocatePayment, pickDebtor, tashkentNow } from './generated/engine.js'
 import type { PaymentProvider, PaymentStore, PaymentTx } from './payments.ts'
 
@@ -109,6 +110,13 @@ export function paymentStore(sb: SupabaseClient, org: string, provider: PaymentP
     return tx
   }
   const key = (providerId: string) => ({ p_org: org, p_provider: provider, p_provider_id: providerId })
+  const complete = async (providerId: string, now: number, options: Row) => {
+    const { data, error } = await sb.rpc('pay_tx_complete', {
+      ...key(providerId), p_time: now, p_label: label, ...options,
+    }).single<{ payment: Row; changed: boolean }>()
+    if (error) throw new Error(error.message)
+    return { tx: toTx(data.payment), changed: data.changed }
+  }
   return {
     findCustomer: async (ref) => {
       const { data, error } = await sb.rpc('pay_find_customers', { p_org: org, p_customer: ref.customerId ?? null, p_phone: ref.phone ?? null })
@@ -131,9 +139,16 @@ export function paymentStore(sb: SupabaseClient, org: string, provider: PaymentP
         const parts = allocatePayment(await paymentRows(sb, org, [tx.customerId]), tx.customerId, Math.max(1, Math.round(tx.amount / 100)), tashkentNow(Date.now()))
         split = parts.map((p) => ({ enrollment: p.enrollmentId, amount: p.amount }))
       }
-      return first('pay_tx_perform', { ...key(providerId), p_time: now, p_label: label, p_split: split })
+      const result = await complete(providerId, now, { p_split: split })
+      if (result.changed && !result.tx.isTest) {
+        await notifyPayment(sb, org, label, result.tx).catch(() => 0)
+      }
+      return { ...result.tx, alreadyPerformed: !result.changed && result.tx.state === 2 }
     },
-    cancel: (providerId, reason, now) => first('pay_tx_cancel', { ...key(providerId), p_time: now, p_reason: reason, p_label: label }),
+    cancel: async (providerId, reason, now) => {
+      if (provider === 'click') return (await complete(providerId, now, { p_decline: true })).tx
+      return first('pay_tx_cancel', { ...key(providerId), p_time: now, p_reason: reason, p_label: label })
+    },
     statement: (from, to) => rows('pay_tx_statement', { p_org: org, p_provider: provider, p_from: from, p_to: to }),
   }
 }

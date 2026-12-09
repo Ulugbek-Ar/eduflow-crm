@@ -47,8 +47,8 @@ export interface PaymentStore {
   get: (providerId: string) => Promise<PaymentTx | null>
   // Takror chaqirilsa mavjudi qaytadi
   create: (input: { providerId: string; customerId: string | null; amount: number; createTime: number; account: Record<string, string>; isTest?: boolean }) => Promise<PaymentTx>
-  // Kirim yozadi (bir marta); holat 2 bo'lsa o'zgarishsiz qaytadi
-  perform: (providerId: string, now: number) => Promise<PaymentTx>
+  // Kirim bitta yoziladi. Click avvalroq tasdiqlangan bo'lsa, alreadyPerformed orqali -4 qaytaradi.
+  perform: (providerId: string, now: number) => Promise<PaymentTx & { alreadyPerformed?: boolean }>
   cancel: (providerId: string, reason: number | null, now: number) => Promise<PaymentTx>
   statement: (from: number, to: number) => Promise<PaymentTx[]>
 }
