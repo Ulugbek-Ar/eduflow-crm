@@ -137,3 +137,17 @@ Mahalliy Payme va billing-payme HTTP endpointlarining har birida uch holat teksh
 | Tasdiq, keyin kechikkan CreateTransaction | Takroriy yaratish -31008 qaytardi. Tasdiqlangan kirim saqlandi. | Buyurtma tasdiqlangan holda qoldi va ikki oylik muddat saqlandi. |
 
 Tasdiqdan keyingi alohida CancelTransaction so'rovi 4-sabab bilan ham qaytarishni bajardi. Kassa va o'quvchi qarzi oldingi qiymatlarga qaytdi, obuna muddatidan ikki oy ayirildi. Joylashtirishda avval `20261209000001_pending_payment_cancellation.sql` migratsiyasi, so'ng `payme` va `billing-payme` Edge Function'lari qo'llanadi.
+
+## 2026-12-13 — Payme sinov xabarlari, bazani yangilash va telefon ekranlari
+
+Payme sinov to'lovi uchun kirim yaratilganda Telegram xabari navbatga tushgan. Baza kirimga `is_test` belgisini keyinroq qo'yadi. Avvalgi `cron` mahalliy Telegram qabul qiluvchisiga bitta xabar yubordi. Tuzatishdan keyin shu sinovda xabarlar soni nolga tushdi. Endi yuborishdan oldin kirimning holati, sinov belgisi, o'quvchi, summa va to'lov provayderi tekshiriladi. Bu navbatda kutib turgan xabarlarga ham tegishli.
+
+| Mahalliy sinov | Natija |
+| --- | --- |
+| PostgreSQL 16, `6558d92` bazasiga 9-dekabrdagi ikkita migratsiya | Har bir migratsiyadan keyin 26 jadvaldagi 166 yozuvning nazorat summalari o'zgarmadi. Filial va rollar bo'yicha RLS sinovlari eski va yangi sxemada o'tdi. |
+| Avval yaratilgan to'lovlarni takror tasdiqlash | Payme 650 000 so'm va Click 300 000 so'm uchun jami ikkita kirim qoldi. Muddati o'tgan alohida to'lov bekor qilindi. |
+| Telegram va Eskiz o'rnida mahalliy qabul qiluvchilar | Sinov to'lovidan keyin qarz 650 000 so'mligicha qoldi. Ikki qarzdorga bitta Telegram va bitta SMS eslatmasi, oddiy to'lov uchun bitta Telegram xabari chiqdi. Takror ishga tushirilganda qo'shimcha xabar chiqmadi. |
+| Mobil Chromium, o'zbek va rus tillari, 320, 360, 390 va 430 px | 4 ta ochiq sahifa va 11 ta demo bo'limida sahifa kengligi ekrandan oshmadi. 320 px da ruscha davr tanlovi ilgari 40 px tashqariga chiqqan. Endi yil tugmasi, pastki menyu va jadvaldagi yakshanba bosiladi. |
+| Bosh sahifa, bo'sh kesh, 390 px, DPR 2 | Ruscha sahifada 22 ta resursdan 20 tasi qoldi, siqilgan hajm 222 923 baytdan 192 950 baytga tushdi. O'zbekchasida 20 tadan 19 taga, 142 505 baytdan 141 076 baytga tushdi. O'lchov Resource Timing API dagi `encodedBodySize` yig'indisi asosida olindi. |
+
+Xabarlar tuzatishi kuchga kirishi uchun `cron` Edge Function'ini yangilash kerak. Tashqi provayderlar bilan qabul sinovi va xizmat egasining huquqiy rekvizitlarini kiritish ochiq qolgan.

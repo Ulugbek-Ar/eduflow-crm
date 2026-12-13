@@ -75,13 +75,14 @@ export function preloadScript(map: Record<string, string[]>): string {
     if (localStorage.getItem('apex:lang') === '"ru"') files = (map.ru || []).concat(files)
     for (var i = 0; i < files.length; i++) {
       var link = document.createElement('link')
+      // Vite CSS va JS uchun bir xil CORS rejimini ishlatadi. Aks holda CSS qayta so'raladi.
+      link.crossOrigin = ''
       if (/\\.css$/.test(files[i])) {
         // Faqat oldindan yuklash: Vite bo'lakni ulaganda o'zi qo'llaydi (keshdan)
         link.rel = 'preload'
         link.as = 'style'
       } else {
         link.rel = 'modulepreload'
-        link.crossOrigin = ''
       }
       link.href = base + files[i]
       document.head.appendChild(link)

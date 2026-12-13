@@ -902,6 +902,7 @@ export const RU: Readonly<Record<string, string>> = {
   "O'zbekistonda ishlab chiqilgan": "Сделано в Узбекистане",
   "Huquqiy ma'lumot": "Правовая информация",
   "Bu hujjat namuna. E'lon qilishdan oldin kvadrat qavs ichidagi ma'lumotlarni to'ldiring va yurist bilan tekshiring.": "Это образец документа. Перед публикацией заполните данные в квадратных скобках и проверьте у юриста.",
+  "Bu hujjat namuna. Xizmat egasining rekvizitlari hali to'liq kiritilmagan.": "Это образец документа. Реквизиты владельца сервиса пока указаны не полностью.",
   "To'lovlar": "Платежи",
   "Kurslar": "Курсы",
   "Kirish va seanslar": "Вход и сеансы",

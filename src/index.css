@@ -2648,6 +2648,7 @@ a.btn {
 /* ===== Kirish sahifasi ===== */
 .login-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   min-height: 100vh;
   padding: 16px;
@@ -2656,6 +2657,7 @@ a.btn {
 
 .login-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   width: min(400px, 100%);
   padding: 32px 28px;
@@ -2706,6 +2708,7 @@ a.btn {
 /* Kirish, ro'yxatdan o'tish va yangi parol ekranlari */
 .auth-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -3590,10 +3593,9 @@ ol.steps-list {
   }
 
   .header-title h1 {
-    overflow: hidden;
     font-size: 1.1rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
   }
 
   .branch-switch {
@@ -3639,6 +3641,7 @@ ol.steps-list {
 
   .period-bar {
     justify-content: stretch;
+    flex-wrap: wrap;
   }
 
   .period-bar .segmented {
@@ -4687,7 +4690,63 @@ ol.steps-list {
   }
 }
 
+@media (max-width: 380px) {
+  .demo-bar,
+  .header {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+
+  .demo-tag,
+  .branch-switch {
+    padding-inline: 6px;
+  }
+
+  .demo-bar .btn {
+    width: 32px;
+    padding: 0;
+  }
+
+  .demo-bar .btn .show-mobile {
+    display: none;
+  }
+}
+
 @media (max-width: 420px) {
+  .login-card {
+    padding: 24px 16px;
+  }
+
+  .login-brand {
+    padding: 24px 0 0;
+  }
+
+  .login-brand h1 {
+    overflow-wrap: anywhere;
+  }
+
+  .header-title:has(.branch-switch) {
+    display: contents;
+  }
+
+  .header-title:has(.branch-switch) h1 {
+    flex-basis: 100%;
+  }
+
+  .header .branch-switch {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-right: auto;
+  }
+
+  .period-bar > .muted {
+    display: none;
+  }
+
+  .period-bar .segmented button {
+    padding-inline: 5px;
+  }
+
   .save-bar {
     bottom: 8px;
   }

@@ -18,6 +18,14 @@ export interface OutboxItem {
   attempts: number
 }
 
+// Payme sinov belgisi kirim navbatga qo'shilgandan keyin yoziladi.
+// Yuborishdan oldin to'lov va xabardagi ma'lumotlarni qayta solishtiramiz.
+export function isCurrentPayment(item: OutboxItem, tx: Record<string, unknown> | undefined): boolean {
+  return item.kind === 'payment' && tx?.is_test === false && tx.type === 'income' && tx.status === 'paid' &&
+    !tx.deleted_at && tx.customer_id === item.customerId && tx.amount === item.payload.amount &&
+    tx.provider === item.payload.provider
+}
+
 export interface OutboxContext {
   now: number
   // Toshkent bo'yicha bugun (YYYY-MM-DD): "bugun darsga kelmadi"

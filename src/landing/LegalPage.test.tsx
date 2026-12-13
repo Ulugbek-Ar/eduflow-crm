@@ -47,6 +47,8 @@ describe('Tayyor saytda [qavs] ko\'rinmaydi (QA-04)', () => {
     for (const path of ['/privacy', '/terms']) {
       const view = await renderLegal(path)
       expect(view.container.textContent).not.toContain('[')
+      expect(view.container.textContent).toContain('Bu hujjat namuna.')
+      expect(view.container.textContent).not.toContain('kvadrat qavs')
       view.unmount()
     }
   })

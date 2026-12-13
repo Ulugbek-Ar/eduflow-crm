@@ -13,7 +13,7 @@ import type { DebtorReminder } from '../_shared/generated/engine.d.ts'
 import { eskizClient, isEskizSecret, sendAll } from '../_shared/eskiz.ts'
 import type { EskizSecret } from '../_shared/eskiz.ts'
 import { safeEqual } from '../_shared/hash.ts'
-import { deliverOutbox, isOutboxItem, OUTBOX_GRACE_MS, OUTBOX_MAX_ATTEMPTS } from '../_shared/outbox.ts'
+import { deliverOutbox, isCurrentPayment, isOutboxItem, OUTBOX_GRACE_MS, OUTBOX_MAX_ATTEMPTS } from '../_shared/outbox.ts'
 import type { OutboxItem } from '../_shared/outbox.ts'
 import { isRecord } from '../_shared/payments.ts'
 import { json, serviceClient } from '../_shared/supabase.ts'
@@ -183,14 +183,16 @@ async function outboxOrg(sb: SupabaseClient, orgId: string, items: OutboxItem[],
     select(sb.from('customers').select('id, name').eq('organization_id', orgId).is('deleted_at', null).in('id', ids)),
     select(sb.from('groups').select('id, name').eq('organization_id', orgId).in('id', groupIds.length ? groupIds : [''])),
     select(sb.from('attendance').select('group_id, customer_id, date, status').eq('organization_id', orgId).in('customer_id', ids).in('date', dates.length ? dates : ['1970-01-01'])),
-    select(sb.from('transactions').select('id, status, deleted_at').eq('organization_id', orgId).in('id', txIds.length ? txIds : [''])),
+    select(sb.from('transactions').select('id, type, status, deleted_at, is_test, customer_id, amount, provider').eq('organization_id', orgId).in('id', txIds.length ? txIds : [''])),
     chatsOf(sb, orgId, ids),
     examIds.length ? select(sb.from('exams').select('id, scores').eq('organization_id', orgId).in('id', examIds)) : Promise.resolve([] as Row[]),
   ])
   // Ball hali o'sha (o'qituvchi tuzatmagan, imtihon o'chirilmagan)
   const examScores = new Map(exams.map((e) => [String(e.id), (isRecord(e.scores) ? e.scores : {}) as Record<string, unknown>]))
   // To'lov xabarida qolgan qarz: shu o'quvchilar bo'yicha ilova bilan bir xil hisob (engine). Xato bo'lsa — qoldiqsiz xabar
-  const payers = [...new Set(items.filter((i) => i.kind === 'payment').map((i) => i.customerId))]
+  const byId = new Map(transactions.map((t) => [String(t.id), t]))
+  const validPayment = (item: OutboxItem) => isCurrentPayment(item, byId.get(String(item.payload.transaction_id ?? '')))
+  const payers = [...new Set(items.filter(validPayment).map((i) => i.customerId))]
   const balances = new Map<string, { debt: number; advance: number }>()
   if (payers.length) {
     try {
@@ -212,7 +214,6 @@ async function outboxOrg(sb: SupabaseClient, orgId: string, items: OutboxItem[],
     }
   }
   const absent = new Set(attendance.filter((a) => a.status === 'absent').map((a) => `${a.customer_id}|${a.group_id}|${String(a.date).slice(0, 10)}`))
-  const paid = new Set(transactions.filter((t) => t.status === 'paid' && !t.deleted_at).map((t) => String(t.id)))
   const api = telegramApi(secret.token, fetch)
   const outcomes = await deliverOutbox(items, {
     now,
@@ -228,7 +229,7 @@ async function outboxOrg(sb: SupabaseClient, orgId: string, items: OutboxItem[],
         ? examScores.get(String(item.payload.exam_id ?? ''))?.[item.customerId] === item.payload.score
         : item.kind === 'absence'
         ? absent.has(`${item.customerId}|${String(item.payload.group_id ?? '')}|${String(item.payload.date ?? '').slice(0, 10)}`)
-        : paid.has(String(item.payload.transaction_id ?? '')),
+        : validPayment(item),
     send: (chatId, text, lang) => api.sendMessage(chatId, text, null, lang),
     unlink: (customerId, chatId) => unlinkChat(sb, orgId, customerId, chatId),
   })

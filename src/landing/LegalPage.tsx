@@ -321,7 +321,9 @@ export function LegalPage() {
         {/* QA-04: rekvizitlar (kompaniya, manzil) berilgach "namuna" ogohlantirishi ko'rinmaydi */}
         {(!LEGAL.company || !LEGAL.address) && (
           <p className="notice notice-warning">
-            {tr('Bu hujjat namuna. E\'lon qilishdan oldin kvadrat qavs ichidagi ma\'lumotlarni to\'ldiring va yurist bilan tekshiring.')}
+            {import.meta.env.PROD
+              ? tr('Bu hujjat namuna. Xizmat egasining rekvizitlari hali to\'liq kiritilmagan.')
+              : tr('Bu hujjat namuna. E\'lon qilishdan oldin kvadrat qavs ichidagi ma\'lumotlarni to\'ldiring va yurist bilan tekshiring.')}
           </p>
         )}
         {route === 'privacy' ? ru ? <PrivacyRu /> : <Privacy /> : ru ? <TermsRu /> : <Terms />}

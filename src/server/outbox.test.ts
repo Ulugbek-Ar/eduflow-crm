@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deliverOutbox, isOutboxItem, OUTBOX_MAX_ATTEMPTS, OUTBOX_STALE_MS } from '../../supabase/functions/_shared/outbox'
+import { deliverOutbox, isCurrentPayment, isOutboxItem, OUTBOX_MAX_ATTEMPTS, OUTBOX_STALE_MS } from '../../supabase/functions/_shared/outbox'
 import type { OutboxContext, OutboxItem } from '../../supabase/functions/_shared/outbox'
 import type { Lang, TelegramResult } from '../../supabase/functions/_shared/telegram'
 
@@ -46,6 +46,23 @@ function context(patch: Partial<OutboxContext> = {}) {
 }
 
 describe('xabarlar navbati (Telegram bot)', () => {
+  it("navbatdagi Payme sinov to'lovi va tuzatilgan kirim uchun eski xabar yuborilmaydi", async () => {
+    const payment = item({ kind: 'payment', payload: { transaction_id: 't1', amount: 650_000, provider: 'payme' } })
+    const tx = { id: 't1', customer_id: 'c1', amount: 650_000, provider: 'payme', type: 'income', status: 'paid', deleted_at: null, is_test: false }
+    expect(isCurrentPayment(payment, tx)).toBe(true)
+    expect(isCurrentPayment({ ...payment, payload: { ...payment.payload, provider: null } }, { ...tx, provider: null })).toBe(true)
+    expect(isCurrentPayment(payment, undefined)).toBe(false)
+    const changes = [
+      { is_test: true }, { customer_id: 'c2' }, { amount: 500_000 }, { provider: 'click' },
+      { type: 'expense' }, { status: 'pending' }, { deleted_at: payment.createdAt },
+    ]
+    for (const change of changes) {
+      const { ctx, sent } = context({ stillValid: (i) => isCurrentPayment(i, { ...tx, ...change }) })
+      expect(await deliverOutbox([payment], ctx)).toEqual([{ id: 1, done: true, delivered: 0, error: 'cancelled' }])
+      expect(sent).toHaveLength(0)
+    }
+  })
+
   it('dars qoldirildi: har bir ota-ona chatiga o\'z tilida; to\'lov — Payme belgisi bilan', async () => {
     const { ctx, sent } = context()
     const outcomes = await deliverOutbox([item(), item({ id: 2, customerId: 'c2', kind: 'payment', payload: { amount: 650_000, provider: 'payme', transaction_id: 't1' } })], ctx)
